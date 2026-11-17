@@ -54,6 +54,11 @@ type xmlPath struct{ space, local string }
 
 func metadataField(field *element) (string, error) {
 	name := field.attr("", "name")
+	for _, attr := range field.Attrs {
+		if !((attr.Name.Space == "" && attr.Name.Local == "name") || (attr.Name.Space == xlink && attr.Name.Local == "href")) {
+			return "", errors.New("unsupported field attribute")
+		}
+	}
 	switch name {
 	case "Temperature", "WindSpeedMS", "WindGust", "WindDirection", "WeatherSymbol3", "Precipitation1h":
 	default:

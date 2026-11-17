@@ -71,3 +71,91 @@ func TestCottageWeatherFieldOrder(t *testing.T) {
 		t.Fatal("field order changed values")
 	}
 }
+
+func TestCottageWeatherInvalidResponses(t *testing.T) {
+	sample := cottageSample(t)
+	now := time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name string
+		old  string
+		new  string
+	}{
+		{"malformed", "</wfs:FeatureCollection>", ""},
+		{"unit reference", "param=Temperature&amp;language=eng", "param=Wrong&amp;language=eng"},
+		{"wrong CRS", "crs=4326&amp;time=unixtime", "crs=4258&amp;time=unixtime"},
+		{"wrong location", "60.43432 26.68783", "60.45 26.68783"},
+		{"unknown mapping", "<gml:ruleDefinition>Linear</gml:ruleDefinition>", "<gml:ruleDefinition>Spiral</gml:ruleDefinition>"},
+		{"no mapping", `<gml:coverageFunction>
+            <gml:CoverageMappingRule>
+              <gml:ruleDefinition>Linear</gml:ruleDefinition>
+            </gml:CoverageMappingRule>
+          </gml:coverageFunction>`, ""},
+		{"contradictory unit", `name="Temperature"`, `name="Temperature" uom="K"`},
+		{"unknown field", `name="WindGust"`, `name="Unknown"`},
+		{"bad source time", "2026-11-17T15:04:04Z", "not-a-time"},
+		{"external result reference", "<om:resultTime>", `<om:resultTime xlink:href="https://example.invalid/time">`},
+		{"unknown frame", "<gml:timePosition>2026-11-17T15:04:04Z", `<gml:timePosition frame="urn:unknown">2026-11-17T15:04:04Z`},
+		{"future analysis", "2026-11-17T12:00:00Z", "2026-11-18T12:00:00Z"},
+		{"wrong width", "5.0 6.91 12.7 169.0 32.0 0.9", "5.0 6.91 12.7 169.0 32.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !strings.Contains(sample, tc.old) {
+				t.Fatal("fixture text not found")
+			}
+			s := strings.Replace(sample, tc.old, tc.new, 1)
+			if _, err := ParseCottageWeather([]byte(s), now); err == nil {
+				t.Fatal("expected rejection")
+			}
+		})
+	}
+	if _, err := ParseCottageWeather([]byte(`<ExceptionReport/>`), now); err == nil {
+		t.Error("WFS exception must be rejected")
+	}
+}
+
+func TestCottageWeatherHourGap(t *testing.T) {
+	s := cottageSample(t)
+	s = strings.Replace(s, "60.43432 26.68783  1794942000", "", 1)
+	s = strings.Replace(s, "4.7 6.37 12.2 169.0 32.0 1.0", "", 1)
+	f, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Points) != 48 || f.Points[1].Time.Sub(f.Points[0].Time) != 2*time.Hour {
+		t.Fatal("source hour gap was not preserved")
+	}
+}
+
+func TestCottageWeatherMissingValues(t *testing.T) {
+	s := cottageSample(t)
+	s = strings.Replace(s, "4.7 6.37 12.2 169.0 32.0 1.0", "NaN -1 missing 361 32.0 1.0", 1)
+	f, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := f.Points[1]
+	if p.Temperature != nil || p.WindSpeed != nil || p.WindGust != nil || p.WindDirection != nil {
+		t.Fatalf("values should be missing: %+v", p)
+	}
+	if f.Points[2].Temperature == nil {
+		t.Fatal("other points must remain valid")
+	}
+}
+
+func TestCottageWeatherTimeReference(t *testing.T) {
+	s := cottageSample(t)
+	old := `<om:resultTime>
+                <gml:TimeInstant gml:id="time-1-1">
+                    <gml:timePosition>2026-11-17T15:04:04Z</gml:timePosition>
+                </gml:TimeInstant>
+            </om:resultTime>`
+	newValue := `<om:resultTime xlink:href="#time-1-1"/>
+            <gml:TimeInstant gml:id="time-1-1"><gml:timePosition>2026-11-17T15:04:04Z</gml:timePosition></gml:TimeInstant>`
+	if !strings.Contains(s, old) {
+		t.Fatal("fixture time format changed")
+	}
+	s = strings.Replace(s, old, newValue, 1)
+	if _, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+}
