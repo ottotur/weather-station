@@ -10,8 +10,8 @@ on vertailukohta, ei tämän eri XML-muodon parserisopimus.
 **Lukumerkinnät:** **Näyte** tarkoittaa vain tallennetusta XML:stä havaittua;
 **skeema** tarkoittaa mainitun ensisijaisen XSD:n määritelmää tai sen
 dokumentaatiota; **sovellus** tarkoittaa suunnitellun, vielä toteuttamattoman
-parserin rajausta, ei väitettä jo toimivasta koodista. Alla olevat tarkennukset
-ovat toteutusta ohjaavia ehdotuksia siellä, missä OpenSpec ei ratkaise yksityiskohtaa.
+parserin rajausta, ei väitettä jo toimivasta koodista. Käyttäjän hyväksymät
+tarkennukset on kirjattu myös muutoksen designiin ja spesifikaatioon.
 XSD:n sallima ei takaa FMI:n tuottavan muotoa eikä yksin todista
 profiilin tai Schematronin hyväksyntää. Täyttä XSD-validointia ei tehty.
 
@@ -64,8 +64,8 @@ kanssa**. Tarkista kolmikkojen ja kokonaisten arvojen monikkojen määrä,
 kenttien yksikäsitteisyys ja kattavuussääntö; älä arvaa tai hae `File`-,
 domain-, range- tai sääntöviitteitä verkosta. Tuntematon mapping tai koodaus,
 vajaa monikko, ylimääräinen arvo ja epäselvä jäsen hylätään. Näytteessä on
-`Linear`; puuttuvan coverageFunctionin ja muiden esitysten tuki jää
-erilliseksi päätökseksi, ei automaattiseksi hyväksynnäksi.
+`Linear`; puuttuva coverageFunction ja muut säännöt hylätään toistaiseksi,
+vaikka skeema sallii ominaisuuden puuttumisen.
 
 ## Kentät, yksiköt ja arvot
 
@@ -101,8 +101,9 @@ ettei siinä ole näitä kahta lisäkenttää. Näytemuodon yksikkötulkinta tar
 kiinteän, dokumentoituun FMI-metatietoon perustuvan nimi–viite–yksikkö-sopimuksen,
 ei ajonaikaista ulkoisen viitteen hakua eikä pelkkää numeerista päättelyä.
 Ilmoitettu ristiriitainen, tyhjä tai tuntematon yksikkö/viite hylätään;
-inline-yksikkömuotoa ei tule hiljaa ohittaa. Tarkka hyväksyttävien viitteiden
-ja inline-yksikköesitysten joukko on avoin toteutuspäätös, ks. lopussa.
+inline-yksikkömuotoa ei tule hiljaa ohittaa. Tunnetun viitteen URL:n
+kyselyparametrien järjestys saa vaihdella; viitteitä ei haeta verkosta.
+Tarkka inline-yksikköesitysten joukko jää toteutuksessa selvitettäväksi.
 
 **Puuttuvat arvot.** Näytteessä kaikki kuusi saraketta ovat 49/49 äärellisiä:
 se ei todista FMI:n puuttuvan arvon koodausta. [GML basicTypes.xsd](https://schemas.opengis.net/gml/3.2.1/basicTypes.xsd)
@@ -119,8 +120,9 @@ sen sijaan tuntematon **rakenteellinen koodaus** hylätään, jotta sarakkeiden
 kohdistus ei arvaannu. URI-nil-syytä ei haeta verkosta. Yksittäinen puuttuva
 kenttä tai kokonaisen tunnin aukko ei itsessään hylkää muutoin kelvollista
 aineistoa; kokonaan ilman tulevia kelvollisia arvoja oleva vastaus hylätään.
-Arvoalueiden tarkat rajat ja tuntemattoman URI-tokenin luokittelu vaativat
-toteutusvaiheessa eksplisiittiset testit ja päätöksen.
+Negatiivinen keskituuli tai puuska ja suunta alle 0° tai yli 360° ovat
+puuttuvia. Tuntemattoman URI-tokenin käsittely vaatii eksplisiittisen testin
+eikä se saa heikentää tuntemattomien arvojen puuttuvaksi tulkintaa.
 
 ## Sijainti, koordinaatisto ja ajat
 
@@ -140,8 +142,8 @@ mallihilaruudun keskipistettä.
 sekä edustuspiste että jokainen paikka–aika-rivi pyydettyä pistettä vasten
 alle metrin pyöristystoleranssilla ja keskinäinen ristiriidattomuus.
 Tuntematon CRS, väärä akselijärjestys, ei-äärellinen koordinaatti, kauempana
-oleva tai vaihtuva piste hylätään. Metrisen etäisyyslaskennan tarkka
-algoritmi ja täsmälleen yhden metrin raja on dokumentoitava toteutuksessa;
+oleva tai vaihtuva piste hylätään. Tasan yhden metrin ero hylätään.
+Metrisen etäisyyslaskennan tarkka algoritmi dokumentoidaan toteutuksessa;
 ei oleteta koordinaattieroja metreiksi suoraan. Ei vaihdeta pistettä.
 
 **Näyte:** `phenomenonTime` on inline `TimePeriod`, 2026-11-17T18:00:00Z–
@@ -169,10 +171,11 @@ hylkää puuttuva, epätarkka, ristiriitainen tai tuntemattoman aikajärjestelm�
 aika sekä tulevaisuuden malliviiteaika suhteessa tarkistushetkeen.
 Säilytä ajat erikseen ja varmista ennusterivien kuuluvan ilmoitettuun
 ilmiöjaksoon. Duplikaatit ja epäyksiselitteinen järjestys hylätään,
-mutta puuttuva tunti säilyy aukkona. Täsmällinen paikallinen `#id`-viite
-voidaan tukea vain, jos kohde ja tyyppi ovat yksiselitteiset; ulkoista
-aikaviitettä ei haeta. Tuetaanko paikallisia aikaviitteitä vai rajataanko
-ensimmäinen toteutus näytteen inline-muotoon, on avoin päätös.
+mutta puuttuva tunti säilyy aukkona. Täsmällistä paikallista `#id`-viitettä
+tuetaan, jos kohde ja tyyppi ovat yksiselitteiset; ulkoinen, puuttuva tai
+moniselitteinen aikaviite hylätään ilman verkkohakua. Malliajan tunnistuksessa
+hyväksytään näytteen kaltainen yksiselitteinen parametri, mutta `gml:id`-nimeä
+ei yksin pidetä FMI:n pysyvänä sopimuksena.
 Rajapinnan tuleva ikkuna on erikseen `nyt ≤ aika ≤ nyt + 48 h`; se
 ei muuta alkuperäisen lähdeajan merkitystä.
 
@@ -193,33 +196,24 @@ testaus kuuluu parserin lisäksi palvelun julkaisupolulle.
 | Kaikki tulevat arvot puuttuvat tai ajat ovat menneitä | Hylkää julkaistavana ennusteena; aiempi kelvollinen säilyy |
 | Rikkinäinen XML, HTTP 200 ja WFS/OWS-virhe, tyhjä tai moniselitteinen jäsen | Hylkää, älä tulkitse virhettä tyhjäksi ennusteeksi |
 | Puuttuva tai kahdesti esiintyvä ydinkenttä, tuntematon kenttä, väärä sarakeleveys tai eri määrä paikka- ja arvomonikkoja | Hylkää; ei sarakkeiden arvailua |
-| Tuntematon DataBlock-esitys, ulkoinen tiedosto tai domain, muu mapping, moniselitteinen/ratkaisematon viite | Hylkää turvallisesti; ei verkkohakua |
-| Tunnettu kenttäviite ja dokumentoitu yksikkö; toisaalta väärä, tyhjä, ristiriitainen tai tuntematon yksikkö/viite | Tunnettu sopimus hyväksytään; muut hylätään, ei yksikkömuunnosta arvauksella |
+| Tuntematon DataBlock-esitys, ulkoinen tiedosto tai domain, puuttuva tai muu mapping, moniselitteinen/ratkaisematon viite | Hylkää turvallisesti; ei verkkohakua |
+| Tunnettu kenttäviite ja dokumentoitu yksikkö, myös URL-parametrien järjestyksen vaihduttua; väärä, tyhjä, ristiriitainen tai tuntematon yksikkö/viite | Tunnettu sopimus hyväksytään; muut hylätään, ei yksikkömuunnosta arvauksella |
 | Näytteen EPSG:4326 ja yhdistelmä-CRS, alle metrin ero | Hyväksy ja säilytä pyydetty sekä palautettu sijainti |
-| Väärä CRS/dimensio, vaihdetut akselit, liian suuri ero tai eri rivin eri piste | Hylkää; aiempi ennuste säilyy |
+| Väärä CRS/dimensio, vaihdetut akselit, vähintään yhden metrin ero tai eri rivin eri piste | Hylkää; aiempi ennuste säilyy |
 | Inline UTC-ajat ja tunnettu Unix-aika; tunnin aukko jakson sisällä | Hyväksy; lähdeajat erillisinä |
 | Puuttuva, epätarkka, ristiriitainen tai tuntemattoman frame-arvon aika; duplikaatti, jakson ulkopuolinen rivi tai tuleva malliajo | Hylkää, aiempi säilyy; tulevan malliajon testissä kiinteä kello |
-| Paikallinen aikaviite, ulkoinen aikaviite, puuttuva tai moninkertainen `gml:id` | Yksiselitteinen paikallinen vain jos sen tuki valitaan; muut hylätään ilman verkkohakua |
+| Paikallinen aikaviite, ulkoinen aikaviite, puuttuva tai moninkertainen `gml:id` | Yksiselitteinen oikeantyyppinen paikallinen hyväksytään; muut hylätään ilman verkkohakua |
+| Negatiivinen keskituuli tai puuska; suunta alle 0° tai yli 360° | Vain kyseinen arvo puuttuu, muita kenttiä ei poisteta |
 | 0° ja 180° sekä puuttuva suunta | 0 säilyy lukuna ilman tyyniväitettä, 180 tarkoittaa etelästä, puuttuva ei muutu pohjoiseksi |
 
-## Avoimet tarkennukset ennen toteutusta
+## Toteutuksessa täsmennettävää
 
-1. Kiinnitä hyväksytyt FMI:n kenttäviitteet ja yksikön tarkistustapa:
-   näytteessä yksikkö on vain erillisessä metatiedossa. Millaiset vastaavat
-   URL-parametrien järjestykset ja mahdolliset inline-SWE-yksiköt hyväksytään?
-   Täysi URL-merkkijonovertailu voi tarpeettomasti hylätä saman metatiedon;
-   pelkkä kenttänimi ei havaitse muuttunutta tai ristiriitaista viitettä.
-2. Määritä `analysisTime`-parametrin tunnistus ja paikallisten aikaviitteiden
-   hyväksytty osajoukko niin, ettei muu NamedValue sekoitu malliaikaan.
-   Näytteen `gml:id`-nimeämistä ei ole tässä todistettu FMI:n pysyväksi
-   sopimukseksi.
-3. Täsmennä tuntemattomien arvojen, nil-URI:ien ja suurekohtaisten
-   epäkelpojen numeroiden käsittely ja metrisen pistevertailun raja.
-   Speksin puuttuvan arvon käsittelyä tai tuntemattoman rakenteen hylkäystä
-   ei saa heikentää.
-4. `coverageFunction`-ominaisuus on skeemassa valinnainen, mutta näytteessä
-   se on `Linear`. Mahdollisen puuttumisen hyväksyntä ja sen perustelu
-   vaativat erillisen päätöksen; muita rakenteita ei oleteta tuetuiksi.
+Hyväksyttyjen rajojen sisällä on vielä määriteltävä tunnettujen
+kenttäviitteiden täsmällinen tunnistus ja mahdolliset inline-yksikköesitykset,
+malliaikaparametrin yksiselitteinen tunnistustapa sekä metrisen
+etäisyyslaskennan algoritmi. Näytteen `gml:id`-nimeämistä ei ole todistettu
+FMI:n pysyväksi sopimukseksi. Näitä ei saa ratkaista heikentämällä
+hyväksyttyä tarkistusta tai arvaamalla lähteen semantiikkaa.
 
 Tässä ei toteutettu parseria, XSD-validointia tai uusia parseritestejä.
 Offline-näytevarmennin tarkistaa tallenteiden sisältöä, ei kaikkia edellä

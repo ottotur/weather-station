@@ -19,6 +19,30 @@ Katso motivaatio `proposal.md`:stä ja lähdenäyttö `docs/feasibility/weather-
 5. **Välimuisti ja eristys.** Oma pysyvä tiedosto ja riippumaton haku, lukitus ja tila; hyödynnetään nykyisen välimuistin atomisen tallennuksen ja hakemistosynkronoinnin mallia. Julkaistaan vasta tarkistuksen ja onnistuneen tallennuksen jälkeen. Jos korvauksen jälkeinen hakemistosynkronointi epäonnistuu, ilmoitetaan pysyvyyden epävarmuus, pidetään vanha muistikuva ja tunnustetaan, että levyltä voi uudelleenkäynnistyksessä löytyä uusi tiedosto. Vedenkorkeuden toiminta ei ole säähaun onnistumisen varassa.
 6. **Esitys.** Lisätään erillinen mobiilissa luettava tuntitaulukko nykyisen näkymän rinnalle, kullekin suureelle viimeinen näytettävä aika sekä ilmeiset puuttumis-, vanhentumis- ja katkotilat. Tunnit muunnetaan UTC:stä Europe/Helsinki-aikaan UTC-siirtymineen. Numeraalinen 0° näytetään lähdearvona ilman varmennettua tyynitulkintaa; 180° voidaan merkitä etelästä. FMI ja aineiston nimi sekä CC BY 4.0 -linkki näkyvät. Kaavio ei ole hyväksymisen edellytys.
 
+### Hyväksytyt XML-tulkinnan tarkennukset
+
+Käyttäjä hyväksyi seuraavat sovelluksen rajaukset; ne eivät ole FMI:n
+tuotantotakuita. Lähdenäyttö ja testimatriisi ovat
+`docs/feasibility/weather-wind-xml-schema.md`:ssä.
+
+- **Yksiköt:** kenttäkohtaiset tunnetut FMI-metatietoviitteet yhdistetään
+  dokumentoituihin yksiköihin ilman ajonaikaista verkkohakua. URL:n
+  kyselyparametrien järjestys saa vaihdella; ristiriitainen tai tuntematon
+  viite tai yksikkö hylätään. Inline-yksikköä ei ohiteta huomaamatta.
+- **Malliaika ja aikaviitteet:** hyväksytään näytteen kaltainen yksiselitteinen
+  malliaikaparametri; moniselitteinen hylätään. `gml:id`-nimeämistä ei yksin
+  pidetä FMI:n pysyvänä sopimuksena. Tuetaan saman dokumentin yksiselitteisiä
+  oikeantyyppisiä `#id`-aikaviitteitä; ulkoiset, puuttuvat ja moniselitteiset
+  viitteet hylätään ilman verkkohakua.
+- **Arvot ja sijainti:** negatiivinen keskituuli tai puuska ja
+  `WindDirection`-arvot alueen 0–360° ulkopuolella ovat kenttäkohtaisesti
+  puuttuvia. Palautetun pisteen etäisyys pyydetystä lasketaan metreissä ja
+  sen on oltava ehdottomasti alle yhden metrin; tarkka algoritmi ja
+  rajatestit dokumentoidaan toteutuksessa.
+- **Kattavuussääntö:** näytteen `Linear` hyväksytään; puuttuva
+  `coverageFunction` hylätään toistaiseksi, vaikka skeema sallii sen.
+  Myös tuntemattomat säännöt hylätään.
+
 ## Risks / Trade-offs
 
 - [Julkaisurytmi on lähteissä ristiriitainen] → 60 min haku ja 12 h ikäraja ovat sovelluksen valintoja, eivät lähteen SLA.

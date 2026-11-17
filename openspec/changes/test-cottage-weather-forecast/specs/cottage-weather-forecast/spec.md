@@ -27,6 +27,26 @@ Ennen julkaisua järjestelmän SHALL tarkistaa vastauksen rakenne, piste, aikale
 - **WHEN** lähde palauttaa HTTP 200 -vastauksena WFS-virheen tai ristiriitaisen yksikön
 - **THEN** haku ilmoitetaan epäonnistuneeksi ja aiempi tarkistettu ennuste säilyy.
 
+#### Scenario: Kenttäviite ja kattavuussääntö
+- **WHEN** kenttien viitteet vastaavat dokumentoitua FMI-metatietoa, vaikka URL-kyselyparametrien järjestys poikkeaa näytteestä, ja `coverageFunction` sisältää näytteen `Linear`-säännön
+- **THEN** yksiköt tulkitaan dokumentoidun kenttäkohtaisen sopimuksen mukaan ilman ajonaikaista metatietohakua.
+
+#### Scenario: Tuntematon viite tai puuttuva kattavuussääntö
+- **WHEN** kenttäviite tai yksikkö on tuntematon tai ristiriitainen, tai `coverageFunction` puuttuu tai sisältää tuntemattoman säännön
+- **THEN** vastaus hylätään eikä aiempaa kelvollista ennustetta korvata.
+
+#### Scenario: Palautetun pisteen etäisyys
+- **WHEN** palautetun pisteen metrinen etäisyys pyydetystä pisteestä on alle yksi metri ja muut sijainnin tarkistukset täyttyvät
+- **THEN** pyöristysero hyväksytään; tasan yhden metrin tai suurempi etäisyys hylätään.
+
+#### Scenario: Malliaika ja paikalliset aikaviitteet
+- **WHEN** malliaikaparametri on näytteen kaltainen ja yksiselitteinen tai aika viittaa saman dokumentin yksiselitteiseen oikeantyyppiseen aikaobjektiin
+- **THEN** vastaava aika hyväksytään muiden aikavalidointien täyttyessä; ulkoista viitettä ei haeta.
+
+#### Scenario: Epäselvä malliaika tai aikaviite
+- **WHEN** malliaikaparametri on moniselitteinen tai aikaviite on ulkoinen, puuttuva tai moniselitteinen
+- **THEN** vastaus hylätään ilman ulkoisen viitteen hakua.
+
 ### Requirement: Suureiden merkitys
 Ennusteen SHALL esittää lämpötila °C, keskituuli ja puuska m/s sekä tuulen tulosuunta asteina. Keskituuli ja suunta ovat tunnin keskiarvoja, puuska tunnin suurin kolmen sekunnin keskituuli; niitä ei SHALL esittää havaintoina.
 
@@ -44,6 +64,10 @@ Järjestelmän SHALL käsitellä puuttuvat, nil-, NaN-, äärettömät ja tuntem
 #### Scenario: Yhden kentän aukko
 - **WHEN** tunnin lämpötila ja keskituuli ovat saatavilla mutta puuska puuttuu
 - **THEN** saatavilla olevat arvot näytetään ja puuska merkitään puuttuvaksi ilman arvioitua korvausarvoa.
+
+#### Scenario: Epäkelpo tuuliarvo
+- **WHEN** keskituuli tai puuska on negatiivinen tai tuulensuunta on alueen 0–360° ulkopuolella
+- **THEN** vain kyseinen arvo käsitellään puuttuvana eikä sitä korvata laskennallisesti.
 
 #### Scenario: Koko tunti puuttuu
 - **WHEN** lähdesarjassa on kahden tunnin mittainen aikaleimaväli
