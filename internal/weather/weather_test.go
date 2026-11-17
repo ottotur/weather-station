@@ -22,3 +22,27 @@ func TestLocationValidationAndDistance(t *testing.T) {
 		}
 	}
 }
+
+func TestValidForecastValues(t *testing.T) {
+	for _, tc := range []struct {
+		field Field
+		value float64
+		valid bool
+	}{
+		{Temperature, -20, true},
+		{WindSpeed, 0, true},
+		{WindSpeed, -1, false},
+		{WindGust, -1, false},
+		{WindDirection, 0, true},
+		{WindDirection, 360, true},
+		{WindDirection, -1, false},
+		{WindDirection, 361, false},
+		{Temperature, math.NaN(), false},
+		{WindSpeed, math.Inf(1), false},
+		{Field("unknown"), 1, false},
+	} {
+		if got := ValidValue(tc.field, tc.value); got != tc.valid {
+			t.Errorf("ValidValue(%s, %v) = %v", tc.field, tc.value, got)
+		}
+	}
+}

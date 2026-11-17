@@ -58,7 +58,7 @@ yksikkö on ristiriitainen tai tuntematon; aiempi tarkistettu aineisto säilyy.
 ei lopulliseksi hyväksytty mökkipaikka.
 
 Juurikentät ovat `schemaVersion`, `serverTime`, `requested`, `units`, `status`,
-`fetchError`, `attempt`, `metadata`, `coverage`, `points` ja `source`.
+`fetchError`, `fetchErrorAt`, `attempt`, `metadata`, `coverage`, `points` ja `source`.
 Yksiköt ovat `temperature: degC`, `windSpeed: m/s`, `windGust: m/s` ja
 `windDirection: deg`. Suunta kertoo mistä tuuli tulee; 0° ei ole varmennettu
 tyynikoodi. Aikaleimat ovat UTC:ssa.
@@ -76,6 +76,9 @@ käynnistyksestä. `attempt` kertoo viimeisimmän yrityksen ajan, `pending`-,
 `success`- tai `error`-tuloksen sekä mahdollisen `source_error`-,
 `cache_error`- tai `cache_durability_uncertain`-koodin. Viimeinen tarkoittaa,
 että korvattu tiedosto voi näkyä levyllä vaikka vanha ennuste säilyi muistissa.
+`fetchErrorAt` on UTC-aikaraja, jolloin kahden tunnin häiriöraja täyttyy:
+viimeisestä onnistuneesta hausta tai ilman sitä palvelimen käynnistyksestä.
+Viimeisimmän yrityksen virhe ilmoitetaan heti, myös ennen tätä rajaa.
 
 `points` sisältää ajat `serverTime ≤ time ≤ serverTime + 48 h`, myös puuttuvat
 kentät `null`-arvoina. Lähdeaikojen välisiin kokonaisiin tunteihin lisätään
@@ -89,6 +92,7 @@ Esimerkki tyhjän käynnistyksen olennaisista kentistä:
 {
   "status": "missing",
   "fetchError": false,
+  "fetchErrorAt": "2026-11-17T20:00:00Z",
   "attempt": {"lastAttemptAt": null, "result": "pending", "errorCode": null},
   "metadata": null,
   "coverage": {"temperature": null, "windSpeed": null, "windGust": null, "windDirection": null},

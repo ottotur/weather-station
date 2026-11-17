@@ -28,11 +28,16 @@ func TestCottageWeatherInvalidResponsePreservesPublishedForecast(t *testing.T) {
 	if first.Forecast == nil || first.Attempt.Result != "success" {
 		t.Fatalf("valid response not published: %+v", first)
 	}
-	response = `<ExceptionReport/>`
-	service.Refresh(context.Background())
-	after := service.Snapshot()
-	if after.Forecast == nil || *after.Forecast.Points[0].Temperature != *first.Forecast.Points[0].Temperature || after.Attempt.Result != "error" {
-		t.Fatalf("invalid response replaced forecast: %+v", after)
+	for _, invalid := range []string{
+		`<ExceptionReport/>`,
+		strings.Replace(cottageSample(t), "</gml:DataBlock>", `</gml:DataBlock><gml:File/>`, 1),
+	} {
+		response = invalid
+		service.Refresh(context.Background())
+		after := service.Snapshot()
+		if after.Forecast == nil || *after.Forecast.Points[0].Temperature != *first.Forecast.Points[0].Temperature || after.Attempt.Result != "error" {
+			t.Fatalf("invalid response replaced forecast: %+v", after)
+		}
 	}
 	restarted := weather.NewService(client, store, func() time.Time { return now })
 	if got := restarted.Snapshot().Forecast; got == nil || *got.Points[0].Temperature != *first.Forecast.Points[0].Temperature {
@@ -132,6 +137,13 @@ func TestCottageWeatherInvalidResponses(t *testing.T) {
 		{"unknown instant frame", `<gml:TimeInstant gml:id="time-1-1">`, `<gml:TimeInstant gml:id="time-1-1" frame="urn:unknown">`},
 		{"future analysis", "2026-11-17T12:00:00Z", "2026-11-18T12:00:00Z"},
 		{"wrong width", "5.0 6.91 12.7 169.0 32.0 0.9", "5.0 6.91 12.7 169.0 32.0"},
+		{"extra range file", "</gml:DataBlock>", `</gml:DataBlock><gml:File/>`},
+		{"range reference with inline content", "<gml:rangeSet>", `<gml:rangeSet xlink:href="https://example.invalid/range">`},
+		{"domain reference with inline content", "<gml:domainSet>", `<gml:domainSet xlink:href="https://example.invalid/domain">`},
+		{"extra mapping", "</gml:CoverageMappingRule>", `</gml:CoverageMappingRule><gml:GridFunction/>`},
+		{"extra tuple encoding", "</gml:doubleOrNilReasonTupleList>", `</gml:doubleOrNilReasonTupleList><gml:tupleList>1,2</gml:tupleList>`},
+		{"range parameters reference", "<gml:rangeParameters/>", `<gml:rangeParameters xlink:href="https://example.invalid/parameters"/>`},
+		{"range type reference", "<gmlcov:rangeType>", `<gmlcov:rangeType xlink:href="https://example.invalid/type">`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(sample, tc.old) {

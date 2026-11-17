@@ -38,7 +38,7 @@ puuskan (m/s) sekä tuulen tulosuunnan asteina. Puuska on tunnin suurin
 kolmen sekunnin keskituuli. Kyse on malliennusteesta, ei mittaushavainnosta
 eikä lopulliseksi vahvistetun mökkipaikan ennusteesta.
 
-Suunta kertoo, **mistä** tuuli tulee: esimerkiksi 180° on etelästä. Nollaa ei
+Suunta on tunnin keskiarvo ja kertoo, **mistä** tuuli tulee: esimerkiksi 180° on etelästä. Nollaa ei
 automaattisesti tulkita tyynikoodiksi. Puuttuva arvo merkitään puuttuvaksi,
 eikä sitä korvata nollalla tai arviolla.
 

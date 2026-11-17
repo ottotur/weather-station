@@ -88,6 +88,7 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Units         weather.Units     `json:"units"`
 		Status        string            `json:"status"`
 		FetchError    bool              `json:"fetchError"`
+		FetchErrorAt  time.Time         `json:"fetchErrorAt"`
 		Attempt       weather.Attempt   `json:"attempt"`
 		Metadata      any               `json:"metadata"`
 		Coverage      weatherCoverage   `json:"coverage"`
@@ -96,8 +97,8 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}{
 		SchemaVersion: 1, ServerTime: now,
 		Requested: requested,
-		Units:     weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
-		Status:    snapshot.Status(now), FetchError: snapshot.FetchError(now), Attempt: snapshot.Attempt,
+		Units:     weather.ForecastUnits(),
+		Status:    snapshot.Status(now), FetchError: snapshot.FetchError(now), FetchErrorAt: snapshot.FetchErrorAt(), Attempt: snapshot.Attempt,
 		Metadata: metadata, Coverage: coverage, Points: points,
 		Source: map[string]string{"name": "Ilmatieteen laitos", "dataset": "HARMONIE (MEPS) -pistesääennuste", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"},
 	}

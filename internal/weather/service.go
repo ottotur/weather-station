@@ -50,11 +50,16 @@ func (s Snapshot) FetchError(now time.Time) bool {
 	if s.Attempt.Result == "error" {
 		return true
 	}
+	return !now.Before(s.FetchErrorAt())
+}
+
+// FetchErrorAt is the deadline after the last success or process start.
+func (s Snapshot) FetchErrorAt() time.Time {
 	reference := s.Started
 	if s.Forecast != nil {
 		reference = s.Forecast.FetchedAt
 	}
-	return now.Sub(reference) >= 2*time.Hour
+	return reference.Add(2 * time.Hour)
 }
 
 type Service struct {

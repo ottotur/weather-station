@@ -179,7 +179,7 @@ func (s Store) cottageLocation() weather.Location {
 func validCottageWeather(f *weather.Forecast, requested weather.Location) error {
 	if f == nil || f.AnalysisTime.IsZero() || f.ResultTime.IsZero() || f.FetchedAt.IsZero() ||
 		!requested.Valid() || f.AnalysisTime.After(f.FetchedAt) || f.Requested != requested ||
-		f.Units != (weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"}) || len(f.Points) == 0 {
+		f.Units != weather.ForecastUnits() || len(f.Points) == 0 {
 		return errors.New("invalid cached cottage forecast")
 	}
 	if !f.Returned.WithinMetre(f.Requested) {
@@ -192,11 +192,14 @@ func validCottageWeather(f *weather.Forecast, requested weather.Location) error 
 			return errors.New("invalid cached forecast time")
 		}
 		previous = p.Time
-		for i, value := range []*float64{p.Temperature, p.WindSpeed, p.WindGust, p.WindDirection} {
-			if value == nil {
+		for _, item := range []struct {
+			field weather.Field
+			value *float64
+		}{{weather.Temperature, p.Temperature}, {weather.WindSpeed, p.WindSpeed}, {weather.WindGust, p.WindGust}, {weather.WindDirection, p.WindDirection}} {
+			if item.value == nil {
 				continue
 			}
-			if math.IsNaN(*value) || math.IsInf(*value, 0) || ((i == 1 || i == 2) && *value < 0) || (i == 3 && (*value < 0 || *value > 360)) {
+			if !weather.ValidValue(item.field, *item.value) {
 				return errors.New("invalid cached forecast value")
 			}
 			finite = true

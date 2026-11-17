@@ -13,7 +13,7 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
 | `go test -race ./internal/weather ./internal/cache ./internal/fmi ./internal/httpapi` | Läpi |
 | `npm run check` hakemistossa `web` | Läpi, ei varoituksia |
 | `npm run build` hakemistossa `web` | Läpi |
-| `npm test` hakemistossa `web` | 19/19 läpi, mukaan lukien offline-ketjutesti |
+| `npm test` hakemistossa `web` | 22/22 läpi, mukaan lukien offline-ketjutesti |
 | `openspec validate test-cottage-weather-forecast --strict` | Läpi |
 
 ## Spesifikaation skenaariot
@@ -50,6 +50,10 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
 - Näille lisättiin koordinaatti-, hidas haku-, ajastus-, kohteen vaihto- ja
   yhteyskatkotestit. Rajapinnan lisäksi testataan, ettei toisen pisteen
   välimuistia hyväksytä nykyisen pisteen aineistoksi.
+- Myöhemmässä katselmoinnissa täsmennettiin XML:n inline-rakenteen
+  yksiselitteisyyttä, ajasta riippuvien näyttötilojen rajoja ja tuulitilastojen
+  selitystä. Suureiden kelpoisuussäännöt ja yksiköt on keskitetty;
+  sää- ja vedenkorkeuden ajastukset pidetään erillisinä.
 
 Kenttäviitteiden ja malliajan rajatut tulkinnat eivät ole yleinen
 XSD-validointi tai vahvistus kaikista FMI:n käyttämistä muodoista.

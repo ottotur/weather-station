@@ -57,6 +57,39 @@ type Units struct {
 	WindDirection string `json:"windDirection"`
 }
 
+// ForecastUnits returns the canonical source units for the four displayed fields.
+func ForecastUnits() Units {
+	return Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"}
+}
+
+type Field string
+
+const (
+	Temperature   Field = "Temperature"
+	WindSpeed     Field = "WindSpeedMS"
+	WindGust      Field = "WindGust"
+	WindDirection Field = "WindDirection"
+	WeatherSymbol Field = "WeatherSymbol3"
+	Precipitation Field = "Precipitation1h"
+)
+
+// ValidValue validates source values; callers decide whether to reject or mark missing.
+func ValidValue(field Field, value float64) bool {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return false
+	}
+	switch field {
+	case Temperature, WeatherSymbol, Precipitation:
+		return true
+	case WindSpeed, WindGust:
+		return value >= 0
+	case WindDirection:
+		return value >= 0 && value <= 360
+	default:
+		return false
+	}
+}
+
 type Forecast struct {
 	Requested    Location  `json:"requested"`
 	Returned     Location  `json:"returned"`

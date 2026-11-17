@@ -33,14 +33,15 @@ func TestCottageWeatherAPI(t *testing.T) {
 	w := httptest.NewRecorder()
 	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/weather/cottage", nil))
 	var response struct {
-		Status   string          `json:"status"`
-		Points   []weather.Point `json:"points"`
-		Coverage weatherCoverage `json:"coverage"`
+		Status       string          `json:"status"`
+		Points       []weather.Point `json:"points"`
+		Coverage     weatherCoverage `json:"coverage"`
+		FetchErrorAt time.Time       `json:"fetchErrorAt"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	if w.Code != http.StatusOK || response.Status != "fresh" || len(response.Points) != 49 ||
+	if w.Code != http.StatusOK || response.Status != "fresh" || !response.FetchErrorAt.Equal(now.Add(2*time.Hour)) || len(response.Points) != 49 ||
 		response.Points[1].Temperature != nil || response.Points[1].WindSpeed != nil ||
 		!response.Points[0].Time.Equal(now) || !response.Points[48].Time.Equal(now.Add(48*time.Hour)) {
 		t.Fatalf("bad result: %s", w.Body.String())
@@ -70,6 +71,10 @@ func TestCottageWeatherAPIEmpty(t *testing.T) {
 	}
 	if response["status"] != "missing" || response["metadata"] != nil || len(response["points"].([]any)) != 0 {
 		t.Fatalf("bad empty response: %s", w.Body.String())
+	}
+	deadline, err := time.Parse(time.RFC3339Nano, response["fetchErrorAt"].(string))
+	if err != nil || !deadline.Equal(now.Add(2*time.Hour)) {
+		t.Fatalf("unexpected empty-start fetch deadline: %v, %v", deadline, err)
 	}
 }
 

@@ -8,6 +8,7 @@
     requested: { latitude: number; longitude: number };
     status: string;
     fetchError: boolean;
+    fetchErrorAt: string;
     attempt: { result: string; errorCode: string | null };
     metadata: { analysisTime: string; resultTime: string; fetchedAt: string } | null;
     coverage: Record<Field, string | null>;
@@ -32,6 +33,12 @@
   let receivedAt = 0;
   let pending = false;
   let visiblePoints: Point[] = $derived.by(() => data?.points.filter(point => Date.parse(point.time) >= currentTime) ?? []);
+  let displayStatus = $derived.by(() => {
+    if (!data) return 'missing';
+    if (data.status === 'fresh' && data.metadata && currentTime - Date.parse(data.metadata.analysisTime) > 12 * 3_600_000) return 'stale';
+    return data.status;
+  });
+  let fetchError = $derived.by(() => data !== null && (data.fetchError || currentTime >= Date.parse(data.fetchErrorAt)));
   const visibleCoverage = (field: Field) => {
     const value = data?.coverage[field] ?? null;
     return value && Date.parse(value) >= currentTime ? value : null;
@@ -75,8 +82,8 @@
   {#if loading}<p role="status">Ladataan sääennustetta…</p>{/if}
   {#if disconnected}<p role="status">Sääennusteen yhteys paikalliseen palvelimeen katkesi. Viimeksi saadun tiedon tuoreutta ei voi varmistaa.</p>{/if}
   {#if data}
-    <p>{disconnected ? 'Viimeksi saatu sääennuste' : ({ fresh: 'Tuore', stale: 'Vanhentunut', missing: 'Puuttuu', invalid: 'Virheellinen malliaika' }[data.status] ?? data.status)}</p>
-    {#if data.fetchError}<p>Sääennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
+    <p>{disconnected ? 'Viimeksi saatu sääennuste' : ({ fresh: 'Tuore', stale: 'Vanhentunut', missing: 'Puuttuu', invalid: 'Virheellinen malliaika' }[displayStatus] ?? displayStatus)}</p>
+    {#if fetchError}<p>Sääennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
     {#if data.attempt.errorCode === 'cache_durability_uncertain'}<p>Tallennuksen pysyvyys on epävarma.</p>{/if}
     {#if data.metadata}<p>Mallin viiteaika {formatTime(data.metadata.analysisTime)}.</p>{/if}
     {#if visiblePoints.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
@@ -106,6 +113,7 @@
       </div>
     {/if}
   {/if}
+  <p>Keskituuli ja suunta ovat tunnin keskiarvoja. Puuska on tunnin suurin kolmen sekunnin keskituuli.</p>
   <p>Lähde: Ilmatieteen laitoksen avoin data — HARMONIE (MEPS) -pistesääennuste,
     <a href="https://creativecommons.org/licenses/by/4.0/" aria-label="Sääennusteen lisenssi CC BY 4.0">CC BY 4.0</a>.</p>
 </section>

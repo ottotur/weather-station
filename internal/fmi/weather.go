@@ -3,7 +3,6 @@ package fmi
 import (
 	"errors"
 	"fmt"
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -51,6 +50,25 @@ func path(e *element, names ...xmlPath) (*element, error) {
 
 type xmlPath struct{ space, local string }
 
+// inlineChild accepts exactly one inline representation and no competing reference.
+func inlineChild(e *element, space, local string) (*element, error) {
+	if _, present := e.attribute(xlink, "href"); present || strings.TrimSpace(e.Text) != "" || len(e.Children) != 1 {
+		return nil, fmt.Errorf("ambiguous %s structure", e.Name.Local)
+	}
+	return child(e, space, local)
+}
+
+func inlinePath(e *element, names ...xmlPath) (*element, error) {
+	var err error
+	for _, name := range names {
+		e, err = inlineChild(e, name.space, name.local)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return e, nil
+}
+
 func metadataField(field *element) (string, error) {
 	name := field.attr("", "name")
 	for _, attr := range field.Attrs {
@@ -94,9 +112,7 @@ func coordinates(s string) (float64, float64, error) {
 
 func weatherValue(name, text string) *float64 {
 	v, err := strconv.ParseFloat(text, 64)
-	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) ||
-		((name == "WindSpeedMS" || name == "WindGust") && v < 0) ||
-		(name == "WindDirection" && (v < 0 || v > 360)) {
+	if err != nil || !weather.ValidValue(weather.Field(name), v) {
 		return nil
 	}
 	return &v
@@ -229,25 +245,53 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	if err != nil || !(weather.Location{Latitude: lat, Longitude: lon}).WithinMetre(requested) {
 		return nil, errors.New("wrong representative point")
 	}
-	coverage, err := path(series, xmlPath{om, "result"}, xmlPath{gmlcov, "MultiPointCoverage"})
+	resultProperty, err := child(series, om, "result")
 	if err != nil {
 		return nil, err
 	}
-	domain, err := path(coverage, xmlPath{gml, "domainSet"}, xmlPath{gmlcov, "SimpleMultiPoint"})
+	coverage, err := inlineChild(resultProperty, gmlcov, "MultiPointCoverage")
+	if err != nil {
+		return nil, err
+	}
+	if _, present := coverage.attribute(xlink, "href"); present {
+		return nil, errors.New("unsupported coverage reference")
+	}
+	domainProperty, err := child(coverage, gml, "domainSet")
+	if err != nil {
+		return nil, err
+	}
+	domain, err := inlineChild(domainProperty, gmlcov, "SimpleMultiPoint")
 	if err != nil || domain.attr("", "srsName") != weatherCRS || domain.attr("", "srsDimension") != "3" {
 		return nil, errors.New("invalid domain CRS")
 	}
-	positions, err := child(domain, gmlcov, "positions")
+	positions, err := inlineChild(domain, gmlcov, "positions")
 	if err != nil || len(positions.Children) != 0 {
 		return nil, errors.New("invalid positions")
 	}
-	rule, err := path(coverage, xmlPath{gml, "coverageFunction"}, xmlPath{gml, "CoverageMappingRule"}, xmlPath{gml, "ruleDefinition"})
+	if _, present := positions.attribute(xlink, "href"); present {
+		return nil, errors.New("invalid positions reference")
+	}
+	mapping, err := child(coverage, gml, "coverageFunction")
+	if err != nil {
+		return nil, err
+	}
+	rule, err := inlinePath(mapping, xmlPath{gml, "CoverageMappingRule"}, xmlPath{gml, "ruleDefinition"})
 	if err != nil || strings.TrimSpace(rule.Text) != "Linear" {
 		return nil, errors.New("unsupported coverage function")
 	}
-	record, err := path(coverage, xmlPath{gmlcov, "rangeType"}, xmlPath{swe, "DataRecord"})
+	if _, present := rule.attribute(xlink, "href"); present || len(rule.Children) != 0 {
+		return nil, errors.New("invalid coverage rule")
+	}
+	rangeType, err := child(coverage, gmlcov, "rangeType")
 	if err != nil {
 		return nil, err
+	}
+	record, err := inlineChild(rangeType, swe, "DataRecord")
+	if err != nil {
+		return nil, err
+	}
+	if _, present := record.attribute(xlink, "href"); present {
+		return nil, errors.New("invalid record reference")
 	}
 	var fields []string
 	seen := map[string]bool{}
@@ -267,9 +311,30 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 			return nil, errors.New("missing field")
 		}
 	}
-	values, err := path(coverage, xmlPath{gml, "rangeSet"}, xmlPath{gml, "DataBlock"}, xmlPath{gml, "doubleOrNilReasonTupleList"})
+	rangeSet, err := child(coverage, gml, "rangeSet")
+	if err != nil {
+		return nil, err
+	}
+	block, err := inlineChild(rangeSet, gml, "DataBlock")
+	if err != nil {
+		return nil, err
+	}
+	if _, present := block.attribute(xlink, "href"); present || strings.TrimSpace(block.Text) != "" || len(block.Children) != 2 {
+		return nil, errors.New("ambiguous data block")
+	}
+	parameters, err := child(block, gml, "rangeParameters")
+	if err != nil {
+		return nil, err
+	}
+	if _, present := parameters.attribute(xlink, "href"); present || len(parameters.Children) != 0 || strings.TrimSpace(parameters.Text) != "" {
+		return nil, errors.New("unsupported range parameters")
+	}
+	values, err := child(block, gml, "doubleOrNilReasonTupleList")
 	if err != nil || len(values.Children) != 0 {
 		return nil, errors.New("invalid values")
+	}
+	if _, present := values.attribute(xlink, "href"); present {
+		return nil, errors.New("invalid value reference")
 	}
 	p := strings.Fields(positions.Text)
 	v := strings.Fields(values.Text)
@@ -280,7 +345,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 		Requested:    requested,
 		Returned:     weather.Location{Latitude: lat, Longitude: lon},
 		AnalysisTime: analysis, ResultTime: result, FetchedAt: now,
-		Units: weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
+		Units: weather.ForecastUnits(),
 	}
 	future := false
 	for i := 0; i < len(p)/3; i++ {

@@ -5,6 +5,7 @@ const forecast = {
   requested: { latitude: 60.434318, longitude: 26.687825 },
   status: 'fresh',
   fetchError: false,
+  fetchErrorAt: '2026-10-25T02:00:00Z',
   attempt: { result: 'success', errorCode: null },
   metadata: { analysisTime: '2026-10-24T21:00:00Z', resultTime: '2026-10-24T23:00:00Z', fetchedAt: '2026-10-25T00:00:00Z' },
   coverage: {
@@ -85,4 +86,45 @@ test('yhteyskatkossa menneet ennusteet poistuvat ja kattavuus päivittyy', async
   await expect(section.getByText(/tuoreutta ei voi varmistaa/)).toBeVisible();
   await expect(section.locator('tbody tr')).toHaveCount(0);
   await expect(section.getByText('Puuska: ei tulevia arvoja')).toBeVisible();
+});
+
+test('tuoreusraja ylittyy ennen seuraavaa palvelinpäivitystä', async ({ page }) => {
+  const initial = new Date('2026-10-24T23:59:00Z');
+  await page.clock.install({ time: initial });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+    ...forecast, serverTime: initial.toISOString(),
+    metadata: { ...forecast.metadata, analysisTime: new Date(initial.getTime() - 12 * 3_600_000 + 3000).toISOString() }
+  } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  await expect(section.getByText('Tuore', { exact: true })).toBeVisible();
+  await page.clock.fastForward('00:03');
+  await expect(section.getByText('Tuore', { exact: true })).toBeVisible();
+  await page.clock.fastForward('00:01');
+  await expect(section.getByText('Vanhentunut', { exact: true })).toBeVisible();
+});
+
+test('tyhjän käynnistyksen hakuhäiriön raja ylittyy ilman uutta vastausta', async ({ page }) => {
+  const initial = new Date('2026-10-24T23:59:00Z');
+  await page.clock.install({ time: initial });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+    ...forecast, serverTime: initial.toISOString(), status: 'missing', fetchError: false,
+    fetchErrorAt: new Date(initial.getTime() + 3000).toISOString(),
+    attempt: { result: 'pending', errorCode: null }, metadata: null, points: [],
+    coverage: { temperature: null, windSpeed: null, windGust: null, windDirection: null }
+  } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  await expect(section.getByText(/haussa on häiriö/)).toHaveCount(0);
+  await page.clock.fastForward('00:02');
+  await expect(section.getByText(/haussa on häiriö/)).toHaveCount(0);
+  await page.clock.fastForward('00:01');
+  await expect(section.getByText(/haussa on häiriö/)).toBeVisible();
+});
+
+test('tuulisuureiden tilastojaksot selitetään', async ({ page }) => {
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: forecast }));
+  await page.goto('/');
+  await expect(page.getByText(/Keskituuli ja suunta ovat tunnin keskiarvoja/)).toBeVisible();
+  await expect(page.getByText(/tunnin suurin kolmen sekunnin keskituuli/)).toBeVisible();
 });
