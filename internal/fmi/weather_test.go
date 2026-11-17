@@ -33,6 +33,8 @@ func TestCottageWeatherInvalidResponsePreservesPublishedForecast(t *testing.T) {
 		strings.Replace(cottageSample(t), "</gml:DataBlock>", `</gml:DataBlock><gml:File/>`, 1),
 		strings.Replace(cottageSample(t), "</gml:TimePeriod>", `</gml:TimePeriod><gml:TimeInstant gml:id="other-time"><gml:timePosition>2026-11-17T18:00:00Z</gml:timePosition></gml:TimeInstant>`, 1),
 		strings.Replace(cottageSample(t), "<om:featureOfInterest>", `<om:featureOfInterest xlink:href="https://example.invalid/other-point">`, 1),
+		strings.Replace(cottageSample(t), "<gml:pos>", `<gml:pos srsName="urn:unknown">`, 1),
+		strings.Replace(cottageSample(t), "<gmlcov:positions>", `<gmlcov:positions srsDimension="2">`, 1),
 	} {
 		response = invalid
 		service.Refresh(context.Background())
@@ -123,6 +125,12 @@ func TestCottageWeatherInvalidResponses(t *testing.T) {
 		{"malformed", "</wfs:FeatureCollection>", ""},
 		{"unit reference", "param=Temperature&amp;language=eng", "param=Wrong&amp;language=eng"},
 		{"wrong CRS", "crs=4326&amp;time=unixtime", "crs=4258&amp;time=unixtime"},
+		{"position wrong CRS", "<gml:pos>", `<gml:pos srsName="urn:unknown">`},
+		{"position wrong dimension", "<gml:pos>", `<gml:pos srsDimension="3">`},
+		{"position empty CRS", "<gml:pos>", `<gml:pos srsName="">`},
+		{"positions wrong CRS", "<gmlcov:positions>", `<gmlcov:positions srsName="urn:unknown">`},
+		{"positions wrong dimension", "<gmlcov:positions>", `<gmlcov:positions srsDimension="2">`},
+		{"positions empty dimension", "<gmlcov:positions>", `<gmlcov:positions srsDimension="">`},
 		{"wrong location", "60.43432 26.68783", "60.45 26.68783"},
 		{"wrong point reference", `xlink:href="#point-844637"`, `xlink:href="#other-point"`},
 		{"unknown mapping", "<gml:ruleDefinition>Linear</gml:ruleDefinition>", "<gml:ruleDefinition>Spiral</gml:ruleDefinition>"},
@@ -169,6 +177,15 @@ func TestCottageWeatherInvalidResponses(t *testing.T) {
 	}
 	if _, err := ParseCottageWeather([]byte(`<ExceptionReport/>`), now); err == nil {
 		t.Error("WFS exception must be rejected")
+	}
+}
+
+func TestCottageWeatherMatchingCoordinateAttributes(t *testing.T) {
+	s := cottageSample(t)
+	s = strings.Replace(s, "<gml:pos>", `<gml:pos srsName="`+pointCRS+`" srsDimension="2">`, 1)
+	s = strings.Replace(s, "<gmlcov:positions>", `<gmlcov:positions srsName="`+strings.ReplaceAll(weatherCRS, "&", "&amp;")+`" srsDimension="3">`, 1)
+	if _, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)); err != nil {
+		t.Fatalf("matching coordinate attributes rejected: %v", err)
 	}
 }
 

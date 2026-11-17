@@ -179,6 +179,17 @@ func coordinates(s string) (float64, float64, error) {
 	return lat, lon, nil
 }
 
+// coordinateReference accepts inherited attributes or declarations matching the parent.
+func coordinateReference(node *element, crs, dimension string) error {
+	if value, present := node.attribute("", "srsName"); present && value != crs {
+		return errors.New("invalid coordinate CRS")
+	}
+	if value, present := node.attribute("", "srsDimension"); present && value != dimension {
+		return errors.New("invalid coordinate dimension")
+	}
+	return nil
+}
+
 func weatherValue(name, text string) *float64 {
 	v, err := strconv.ParseFloat(text, 64)
 	if err != nil || !weather.ValidValue(weather.Field(name), v) {
@@ -345,6 +356,9 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	if _, present := pos.attribute(xlink, "href"); present {
 		return nil, errors.New("invalid position reference")
 	}
+	if err := coordinateReference(pos, pointCRS, "2"); err != nil {
+		return nil, err
+	}
 	lat, lon, err := coordinates(pos.Text)
 	if err != nil || !(weather.Location{Latitude: lat, Longitude: lon}).WithinMetre(requested) {
 		return nil, errors.New("wrong representative point")
@@ -374,6 +388,9 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	}
 	if _, present := positions.attribute(xlink, "href"); present {
 		return nil, errors.New("invalid positions reference")
+	}
+	if err := coordinateReference(positions, weatherCRS, "3"); err != nil {
+		return nil, err
 	}
 	mapping, err := child(coverage, gml, "coverageFunction")
 	if err != nil {

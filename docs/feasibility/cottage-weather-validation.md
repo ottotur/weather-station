@@ -58,6 +58,10 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
   hylätään sääparserissa. Testit kattavat myös yksiselitteiset paikalliset
   aikaviitteet ja näytteen sijaintimetatiedon sekä viimeisen kelvollisen
   ennusteen säilymisen. Vedenkorkeuden parseria ei muutettu.
+- Koordinaattielementtien erikseen ilmoitetut `srsName`- ja `srsDimension`-
+  arvot tarkistetaan ylempää rakennetta vasten. Synteettiset testit kattavat
+  ristiriitaiset ja vastaavat arvot sekä aiemman ennusteen säilymisen;
+  syntetisoidut attribuutit eivät ole väite FMI:n käyttämästä esityksestä.
 
 Kenttäviitteiden ja malliajan rajatut tulkinnat eivät ole yleinen
 XSD-validointi tai vahvistus kaikista FMI:n käyttämistä muodoista.

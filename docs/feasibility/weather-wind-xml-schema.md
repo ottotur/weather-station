@@ -143,6 +143,10 @@ sekä edustuspiste että jokainen paikka–aika-rivi pyydettyä pistettä vasten
 alle metrin pyöristystoleranssilla ja keskinäinen ristiriidattomuus.
 Tuntematon CRS, väärä akselijärjestys, ei-äärellinen koordinaatti, kauempana
 oleva tai vaihtuva piste hylätään. Tasan yhden metrin ero hylätään.
+Jos `gml:pos` tai `gmlcov:positions` ilmoittaa erikseen `srsName`- tai
+`srsDimension`-attribuutin, sen on vastattava kyseisen ylemmän piste- tai
+paikka–aika-rakenteen hyväksyttyä arvoa; tyhjä tai ristiriitainen ilmoitus
+hylätään. Näytteessä näitä attribuutteja ei ole koordinaattielementeissä.
 Metrisen etäisyyslaskennan tarkka algoritmi dokumentoidaan toteutuksessa;
 ei oleteta koordinaattieroja metreiksi suoraan. Ei vaihdeta pistettä.
 
