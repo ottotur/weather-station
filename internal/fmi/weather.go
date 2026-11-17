@@ -13,6 +13,7 @@ import (
 
 const (
 	gmlcov         = "http://www.opengis.net/gmlcov/1.0"
+	sam            = "http://www.opengis.net/sampling/2.0"
 	sams           = "http://www.opengis.net/samplingSpatial/2.0"
 	target         = "http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1"
 	weatherCRS     = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4326&time=unixtime"
@@ -37,18 +38,86 @@ func child(e *element, space, name string) (*element, error) {
 	return found, nil
 }
 
-func path(e *element, names ...xmlPath) (*element, error) {
-	var err error
-	for _, name := range names {
-		e, err = child(e, name.space, name.local)
-		if err != nil {
-			return nil, err
+type xmlPath struct{ space, local string }
+
+func weatherChildren(e *element, allowed ...xmlPath) error {
+	if _, present := e.attribute(xlink, "href"); present || strings.TrimSpace(e.Text) != "" {
+		return fmt.Errorf("ambiguous %s structure", e.Name.Local)
+	}
+	for _, c := range e.Children {
+		known := c.Name.Space == gml && (c.Name.Local == "name" || c.Name.Local == "description" || c.Name.Local == "identifier")
+		if known && len(c.Children) != 0 {
+			return fmt.Errorf("invalid %s metadata", c.Name.Local)
+		}
+		for _, a := range allowed {
+			if c.Name.Space == a.space && c.Name.Local == a.local {
+				known = true
+			}
+		}
+		if !known {
+			return fmt.Errorf("unexpected %s child of %s", c.Name.Local, e.Name.Local)
 		}
 	}
-	return e, nil
+	return nil
 }
 
-type xmlPath struct{ space, local string }
+// weatherInstant accepts one inline instant or one unambiguous local reference.
+func weatherInstant(root, property *element) (time.Time, error) {
+	object := property
+	if property.Name.Space != gml || property.Name.Local != "TimeInstant" {
+		if href, present := property.attribute(xlink, "href"); present {
+			if len(property.Children) != 0 || strings.TrimSpace(property.Text) != "" || !strings.HasPrefix(href, "#") || len(href) < 2 {
+				return time.Time{}, errors.New("invalid time reference")
+			}
+			var found []*element
+			for _, candidate := range root.all(gml, "TimeInstant") {
+				if candidate.attr(gml, "id") == href[1:] {
+					found = append(found, candidate)
+				}
+			}
+			if len(found) != 1 {
+				return time.Time{}, errors.New("unresolved time reference")
+			}
+			object = found[0]
+		} else {
+			var err error
+			object, err = inlineChild(property, gml, "TimeInstant")
+			if err != nil {
+				return time.Time{}, err
+			}
+		}
+	}
+	if err := weatherChildren(object, xmlPath{gml, "timePosition"}); err != nil {
+		return time.Time{}, err
+	}
+	position, err := child(object, gml, "timePosition")
+	if err != nil || len(position.Children) != 0 {
+		return time.Time{}, errors.New("invalid time position")
+	}
+	return utcPosition(position)
+}
+
+func weatherPeriodBoundary(root, period *element, positionName, propertyName string) (time.Time, error) {
+	var boundary *element
+	for _, c := range period.Children {
+		if c.Name.Space == gml && (c.Name.Local == positionName || c.Name.Local == propertyName) {
+			if boundary != nil {
+				return time.Time{}, errors.New("ambiguous period boundary")
+			}
+			boundary = c
+		}
+	}
+	if boundary == nil {
+		return time.Time{}, errors.New("missing period boundary")
+	}
+	if boundary.Name.Local == propertyName {
+		return weatherInstant(root, boundary)
+	}
+	if len(boundary.Children) != 0 {
+		return time.Time{}, errors.New("invalid period position")
+	}
+	return utcPosition(boundary)
+}
 
 // inlineChild accepts exactly one inline representation and no competing reference.
 func inlineChild(e *element, space, local string) (*element, error) {
@@ -188,16 +257,19 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 		}
 		phenomenon = match
 	} else {
-		phenomenon, err = child(phenomenon, gml, "TimePeriod")
+		phenomenon, err = inlineChild(phenomenon, gml, "TimePeriod")
 		if err != nil {
 			return nil, err
 		}
 	}
-	begin, err := periodBoundary(root, phenomenon, "beginPosition", "begin")
+	if err := weatherChildren(phenomenon, xmlPath{gml, "beginPosition"}, xmlPath{gml, "begin"}, xmlPath{gml, "endPosition"}, xmlPath{gml, "end"}); err != nil {
+		return nil, err
+	}
+	begin, err := weatherPeriodBoundary(root, phenomenon, "beginPosition", "begin")
 	if err != nil {
 		return nil, err
 	}
-	end, err := periodBoundary(root, phenomenon, "endPosition", "end")
+	end, err := weatherPeriodBoundary(root, phenomenon, "endPosition", "end")
 	if err != nil || end.Before(begin) {
 		return nil, errors.New("invalid period")
 	}
@@ -205,7 +277,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	if err != nil {
 		return nil, err
 	}
-	result, err := instant(root, resultNode)
+	result, err := weatherInstant(root, resultNode)
 	if err != nil {
 		return nil, err
 	}
@@ -225,21 +297,53 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	if err != nil {
 		return nil, err
 	}
-	analysis, err := instant(root, value)
+	analysis, err := weatherInstant(root, value)
 	if err != nil || analysis.After(now) {
 		return nil, errors.New("invalid analysis time")
 	}
-	shape, err := path(series, xmlPath{om, "featureOfInterest"}, xmlPath{sams, "SF_SpatialSamplingFeature"}, xmlPath{sams, "shape"}, xmlPath{gml, "MultiPoint"}, xmlPath{gml, "pointMembers"}, xmlPath{gml, "Point"})
+	feature, err := child(series, om, "featureOfInterest")
+	if err != nil {
+		return nil, err
+	}
+	sampling, err := inlineChild(feature, sams, "SF_SpatialSamplingFeature")
+	if err != nil {
+		return nil, err
+	}
+	if err := weatherChildren(sampling, xmlPath{sam, "sampledFeature"}, xmlPath{sams, "shape"}); err != nil {
+		return nil, err
+	}
+	shapeProperty, err := child(sampling, sams, "shape")
+	if err != nil {
+		return nil, err
+	}
+	multiPoint, err := inlineChild(shapeProperty, gml, "MultiPoint")
+	if err != nil {
+		return nil, err
+	}
+	if err := weatherChildren(multiPoint, xmlPath{gml, "pointMembers"}); err != nil {
+		return nil, err
+	}
+	membersProperty, err := child(multiPoint, gml, "pointMembers")
+	if err != nil {
+		return nil, err
+	}
+	shape, err := inlineChild(membersProperty, gml, "Point")
 	if err != nil || shape.attr("", "srsName") != pointCRS || shape.attr("", "srsDimension") != "2" {
 		return nil, errors.New("invalid representative point")
 	}
+	if err := weatherChildren(shape, xmlPath{gml, "pos"}); err != nil {
+		return nil, err
+	}
 	representative, err := one(series, target, "representativePoint")
-	if err != nil || shape.attr(gml, "id") == "" || representative.attr(xlink, "href") != "#"+shape.attr(gml, "id") {
+	if err != nil || shape.attr(gml, "id") == "" || representative.attr(xlink, "href") != "#"+shape.attr(gml, "id") || len(representative.Children) != 0 || strings.TrimSpace(representative.Text) != "" {
 		return nil, errors.New("invalid representative point reference")
 	}
 	pos, err := child(shape, gml, "pos")
-	if err != nil {
-		return nil, err
+	if err != nil || len(pos.Children) != 0 {
+		return nil, errors.New("invalid position")
+	}
+	if _, present := pos.attribute(xlink, "href"); present {
+		return nil, errors.New("invalid position reference")
 	}
 	lat, lon, err := coordinates(pos.Text)
 	if err != nil || !(weather.Location{Latitude: lat, Longitude: lon}).WithinMetre(requested) {

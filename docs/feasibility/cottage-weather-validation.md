@@ -54,6 +54,10 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
   yksiselitteisyyttä, ajasta riippuvien näyttötilojen rajoja ja tuulitilastojen
   selitystä. Suureiden kelpoisuussäännöt ja yksiköt on keskitetty;
   sää- ja vedenkorkeuden ajastukset pidetään erillisinä.
+- Aika- ja sijaintiominaisuuksien ristiriitaiset sisällöt ja viitteet
+  hylätään sääparserissa. Testit kattavat myös yksiselitteiset paikalliset
+  aikaviitteet ja näytteen sijaintimetatiedon sekä viimeisen kelvollisen
+  ennusteen säilymisen. Vedenkorkeuden parseria ei muutettu.
 
 Kenttäviitteiden ja malliajan rajatut tulkinnat eivät ole yleinen
 XSD-validointi tai vahvistus kaikista FMI:n käyttämistä muodoista.

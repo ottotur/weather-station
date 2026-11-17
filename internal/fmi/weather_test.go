@@ -31,6 +31,8 @@ func TestCottageWeatherInvalidResponsePreservesPublishedForecast(t *testing.T) {
 	for _, invalid := range []string{
 		`<ExceptionReport/>`,
 		strings.Replace(cottageSample(t), "</gml:DataBlock>", `</gml:DataBlock><gml:File/>`, 1),
+		strings.Replace(cottageSample(t), "</gml:TimePeriod>", `</gml:TimePeriod><gml:TimeInstant gml:id="other-time"><gml:timePosition>2026-11-17T18:00:00Z</gml:timePosition></gml:TimeInstant>`, 1),
+		strings.Replace(cottageSample(t), "<om:featureOfInterest>", `<om:featureOfInterest xlink:href="https://example.invalid/other-point">`, 1),
 	} {
 		response = invalid
 		service.Refresh(context.Background())
@@ -144,6 +146,16 @@ func TestCottageWeatherInvalidResponses(t *testing.T) {
 		{"extra tuple encoding", "</gml:doubleOrNilReasonTupleList>", `</gml:doubleOrNilReasonTupleList><gml:tupleList>1,2</gml:tupleList>`},
 		{"range parameters reference", "<gml:rangeParameters/>", `<gml:rangeParameters xlink:href="https://example.invalid/parameters"/>`},
 		{"range type reference", "<gmlcov:rangeType>", `<gmlcov:rangeType xlink:href="https://example.invalid/type">`},
+		{"competing phenomenon instant", "</gml:TimePeriod>", `</gml:TimePeriod><gml:TimeInstant gml:id="other-time"><gml:timePosition>2026-11-17T18:00:00Z</gml:timePosition></gml:TimeInstant>`},
+		{"phenomenon mixed text", "<om:phenomenonTime>", "<om:phenomenonTime>conflict"},
+		{"competing result period", "</om:resultTime>", `<gml:TimePeriod gml:id="other-period"><gml:beginPosition>2026-11-17T10:00:00Z</gml:beginPosition><gml:endPosition>2026-11-17T11:00:00Z</gml:endPosition></gml:TimePeriod></om:resultTime>`},
+		{"nested result position", `<gml:timePosition>2026-11-17T15:04:04Z</gml:timePosition>`, `<gml:wrapper><gml:timePosition>2026-11-17T15:04:04Z</gml:timePosition></gml:wrapper>`},
+		{"instant competing time", "</gml:timePosition>", `</gml:timePosition><gml:beginPosition>2026-11-17T14:00:00Z</gml:beginPosition>`},
+		{"feature reference with inline point", "<om:featureOfInterest>", `<om:featureOfInterest xlink:href="https://example.invalid/other-point">`},
+		{"shape reference with inline point", "<sams:shape>", `<sams:shape xlink:href="https://example.invalid/other-shape">`},
+		{"competing point representation", "</gml:pointMembers>", `</gml:pointMembers><gml:pointMember xlink:href="https://example.invalid/other-point"/>`},
+		{"point has alternative position", "</gml:pos>", `</gml:pos><gml:coordinates>0,0</gml:coordinates>`},
+		{"representative point inline and reference", `<target:representativePoint xlink:href="#point-844637"/>`, `<target:representativePoint xlink:href="#point-844637"><gml:Point gml:id="other-point"/></target:representativePoint>`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(sample, tc.old) {
@@ -255,5 +267,19 @@ func TestCottageWeatherTimeReference(t *testing.T) {
 	s = strings.Replace(s, old, newValue, 1)
 	if _, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCottageWeatherPeriodBoundaryReferenceAndMetadata(t *testing.T) {
+	s := cottageSample(t)
+	old := `<gml:beginPosition>2026-11-17T18:00:00Z</gml:beginPosition>`
+	replacement := `<gml:begin xlink:href="#begin-time"/>`
+	if !strings.Contains(s, old) {
+		t.Fatal("fixture begin not found")
+	}
+	s = strings.Replace(s, old, replacement, 1)
+	s = strings.Replace(s, "</om:resultTime>", `</om:resultTime><gml:TimeInstant gml:id="begin-time"><gml:name>Alku</gml:name><gml:timePosition>2026-11-17T18:00:00Z</gml:timePosition></gml:TimeInstant>`, 1)
+	if _, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)); err != nil {
+		t.Fatalf("valid local boundary reference rejected: %v", err)
 	}
 }
