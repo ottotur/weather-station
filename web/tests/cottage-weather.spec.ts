@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+
+const forecast = {
+  serverTime: '2026-10-25T00:00:00Z',
+  status: 'fresh',
+  fetchError: false,
+  attempt: { result: 'success', errorCode: null },
+  metadata: { analysisTime: '2026-10-24T21:00:00Z', resultTime: '2026-10-24T23:00:00Z', fetchedAt: '2026-10-25T00:00:00Z' },
+  coverage: {
+    temperature: '2026-10-25T01:00:00Z', windSpeed: '2026-10-25T01:00:00Z',
+    windGust: '2026-10-25T00:00:00Z', windDirection: '2026-10-25T01:00:00Z'
+  },
+  points: [
+    { time: '2026-10-25T00:00:00Z', temperature: 5, windSpeed: 6.9, windGust: 12.7, windDirection: 180 },
+    { time: '2026-10-25T01:00:00Z', temperature: 4.7, windSpeed: 0, windGust: null, windDirection: 0 }
+  ]
+};
+
+test('säätaulukko, suunta, kattavuus ja kesäaikasiirtymä mobiilissa', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 768 });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: forecast }));
+  await page.goto('/');
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Testimökin sää- ja tuuliennuste' }) });
+  await expect(section.getByText('180 etelästä')).toBeVisible();
+  await expect(section.getByText('Puuttuu', { exact: true })).toBeVisible();
+  await expect(section.getByText(/Puuska: viimeinen arvo.*alle 48 h/)).toBeVisible();
+  await expect(section.getByText(/HARMONIE/)).toBeVisible();
+  await expect(section.getByText(/tyyni/i)).toHaveCount(0);
+  const rows = section.locator('tbody tr');
+  await expect(rows.nth(0)).toContainText('UTC+3');
+  await expect(rows.nth(1)).toContainText('UTC+2');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(section.getByRole('region', { name: 'Sääennusteen tuntitaulukko' })).toHaveAttribute('tabindex', '0');
+});
+
+test('puute, vanhentuminen, hakuhäiriö ja yhteyskatko', async ({ page }) => {
+  let disconnected = false;
+  await page.clock.install();
+  await page.route('**/api/weather/cottage', route => disconnected
+    ? route.abort()
+    : route.fulfill({ json: { ...forecast, status: 'stale', fetchError: true } }));
+  await page.goto('/');
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Testimökin sää- ja tuuliennuste' }) });
+  await expect(section.getByText('Vanhentunut')).toBeVisible();
+  await expect(section.getByText(/haussa on häiriö/)).toBeVisible();
+  disconnected = true;
+  await page.clock.fastForward('01:01');
+  await expect(section.getByText(/tuoreutta ei voi varmistaa/)).toBeVisible();
+  await expect(section.getByText('180 etelästä')).toBeVisible();
+});
+
+test('tyhjä ennuste', async ({ page }) => {
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+    ...forecast, status: 'missing', metadata: null, points: [],
+    coverage: { temperature: null, windSpeed: null, windGust: null, windDirection: null }
+  } }));
+  await page.goto('/');
+  await expect(page.getByText('Voimassa olevia sääennustearvoja ei ole saatavilla.')).toBeVisible();
+});
+
+test('lataustila ennen vastausta', async ({ page }) => {
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/weather/cottage', async route => {
+    await wait;
+    await route.fulfill({ json: forecast });
+  });
+  await page.goto('/');
+  await expect(page.getByText('Ladataan sääennustetta…')).toBeVisible();
+  release();
+  await expect(page.getByText('180 etelästä')).toBeVisible();
+});

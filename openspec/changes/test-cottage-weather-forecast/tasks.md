@@ -16,9 +16,9 @@
 
 ## 3. Näkymä ja käyttäjädokumentaatio
 
-- [ ] 3.1 Lisää testipisteen tuntitaulukko, yksiköt, tulosuunta, lähdemerkintä ja kenttäkohtainen kattavuus; varmista selaintesteillä arvot, 180° etelästä ja ettei 0° väitetä tyynikoodiksi.
-- [ ] 3.2 Esitä lataus-, puute-, vanhentumis-, hakuhäiriö- ja yhteyskatkotilat; testaa osittaiset arvot, lyhyt kattavuus, kenttäkohtaiset aukot ja esteetön mobiilikokoinen esitys.
-- [ ] 3.3 Testaa Europe/Helsinki-aikojen kesäaikasiirtymä ja UTC-siirtymien erottuminen; päivitä `docs/user.md` ja varmista sen kuvaus toteutettua näkymää vasten.
+- [x] 3.1 Lisää testipisteen tuntitaulukko, yksiköt, tulosuunta, lähdemerkintä ja kenttäkohtainen kattavuus; varmista selaintesteillä arvot, 180° etelästä ja ettei 0° väitetä tyynikoodiksi.
+- [x] 3.2 Esitä lataus-, puute-, vanhentumis-, hakuhäiriö- ja yhteyskatkotilat; testaa osittaiset arvot, lyhyt kattavuus, kenttäkohtaiset aukot ja esteetön mobiilikokoinen esitys.
+- [x] 3.3 Testaa Europe/Helsinki-aikojen kesäaikasiirtymä ja UTC-siirtymien erottuminen; päivitä `docs/user.md` ja varmista sen kuvaus toteutettua näkymää vasten.
 
 ## 4. Kokonaisuuden hyväksyntä
 
