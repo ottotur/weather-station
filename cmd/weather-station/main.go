@@ -15,8 +15,15 @@ import (
 )
 
 func handler(staticDir string, service *waterlevel.Service, now func() time.Time) http.Handler {
+	return handlerWithWeather(staticDir, service, nil, now)
+}
+
+func handlerWithWeather(staticDir string, service *waterlevel.Service, weatherService *weather.Service, now func() time.Time) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/water-level/hamina", httpapi.API{Service: service, Now: now})
+	if weatherService != nil {
+		mux.Handle("/api/weather/cottage", httpapi.CottageWeatherAPI{Service: weatherService, Now: now})
+	}
 	mux.Handle("/", http.FileServer(http.Dir(staticDir)))
 	return mux
 }
@@ -31,5 +38,5 @@ func main() {
 	weatherService := weather.NewService(fmi.NewClient(c.sourceURL), cache.Store{Dir: c.cacheDir}, c.now)
 	weatherService.Run(context.Background())
 	log.Printf("Keskeneräinen kehitysrunko: http://%s", c.listen)
-	log.Fatal(http.ListenAndServe(c.listen, handler(c.staticDir, service, c.now)))
+	log.Fatal(http.ListenAndServe(c.listen, handlerWithWeather(c.staticDir, service, weatherService, c.now)))
 }
