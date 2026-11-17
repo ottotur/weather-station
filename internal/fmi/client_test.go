@@ -2,12 +2,93 @@ package fmi
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestCottageWeatherQuery(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		now   time.Time
+		start string
+	}{
+		{"within hour", time.Date(2026, 11, 17, 18, 6, 12, 1, time.UTC), "2026-11-17T18:00:00Z"},
+		{"on hour", time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC), "2026-11-17T18:00:00Z"},
+		{"non UTC", time.Date(2026, 11, 18, 0, 59, 0, 0, time.FixedZone("offset", 5*3600+30*60)), "2026-11-17T19:00:00Z"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := NewClient("https://example.invalid/wfs?fmisid=134254&crs=unexpected")
+			c.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.Method != http.MethodGet || r.URL.Path != "/wfs" {
+					t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+				}
+				q := r.URL.Query()
+				start, err := time.Parse(time.RFC3339, q.Get("starttime"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				end, err := time.Parse(time.RFC3339, q.Get("endtime"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if start.Format(time.RFC3339) != tc.start || start.After(tc.now) || end.Sub(start) != 48*time.Hour {
+					t.Errorf("invalid window: %s–%s, now %s", start, end, tc.now)
+				}
+				want := map[string][]string{
+					"service":        {"WFS"},
+					"version":        {"2.0.0"},
+					"request":        {"GetFeature"},
+					"storedquery_id": {"fmi::forecast::harmonie::surface::point::multipointcoverage"},
+					"latlon":         {"60.434318,26.687825"},
+					"parameters":     {"Temperature,WindSpeedMS,WindGust,WindDirection"},
+					"timestep":       {"60"},
+					"starttime":      {tc.start},
+					"endtime":        {start.Add(48 * time.Hour).Format(time.RFC3339)},
+				}
+				if !reflect.DeepEqual(map[string][]string(q), want) {
+					t.Errorf("query = %#v, want %#v", q, want)
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("response")), Header: make(http.Header)}, nil
+			})
+			got, err := c.CottageWeather(context.Background(), tc.now)
+			if err != nil || string(got) != "response" {
+				t.Fatalf("CottageWeather = %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestCottageWeatherHTTPFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"status", http.StatusTooManyRequests, "busy"},
+		{"size", http.StatusOK, strings.Repeat("x", maxResponseBytes+1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := NewClient("https://example.invalid/wfs")
+			c.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)), Header: make(http.Header)}, nil
+			})
+			if _, err := c.CottageWeather(context.Background(), time.Now()); err == nil {
+				t.Fatal("expected error")
+			}
+		})
+	}
+}
 
 func TestClientQueries(t *testing.T) {
 	now := time.Date(2026, 11, 16, 18, 8, 0, 0, time.UTC)

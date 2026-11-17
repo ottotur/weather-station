@@ -47,7 +47,33 @@ func (c *Client) get(ctx context.Context, query string, now time.Time, forecast 
 	q.Set("starttime", start.UTC().Format(time.RFC3339))
 	q.Set("endtime", end.UTC().Format(time.RFC3339))
 	u.RawQuery = q.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	return c.fetch(ctx, u.String())
+}
+
+// CottageWeather fetches the raw, bounded forecast for the test cottage.
+// Validation and interpretation of the response are separate from this query.
+func (c *Client) CottageWeather(ctx context.Context, now time.Time) ([]byte, error) {
+	u, err := url.Parse(c.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	start := now.UTC().Truncate(time.Hour)
+	q := url.Values{}
+	q.Set("service", "WFS")
+	q.Set("version", "2.0.0")
+	q.Set("request", "GetFeature")
+	q.Set("storedquery_id", "fmi::forecast::harmonie::surface::point::multipointcoverage")
+	q.Set("latlon", "60.434318,26.687825")
+	q.Set("parameters", "Temperature,WindSpeedMS,WindGust,WindDirection")
+	q.Set("timestep", "60")
+	q.Set("starttime", start.Format(time.RFC3339))
+	q.Set("endtime", start.Add(48*time.Hour).Format(time.RFC3339))
+	u.RawQuery = q.Encode()
+	return c.fetch(ctx, u.String())
+}
+
+func (c *Client) fetch(ctx context.Context, rawURL string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
