@@ -1,11 +1,43 @@
 package fmi
 
 import (
+	"context"
+	"io"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"weather-station/internal/cache"
+	"weather-station/internal/weather"
 )
+
+func TestCottageWeatherInvalidResponsePreservesPublishedForecast(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)
+	response := cottageSample(t)
+	client := NewClient("https://example.invalid/wfs")
+	client.HTTP.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
+	})
+	store := cache.Store{Dir: t.TempDir()}
+	service := weather.NewService(client, store, func() time.Time { return now })
+	service.Refresh(context.Background())
+	first := service.Snapshot()
+	if first.Forecast == nil || first.Attempt.Result != "success" {
+		t.Fatalf("valid response not published: %+v", first)
+	}
+	response = `<ExceptionReport/>`
+	service.Refresh(context.Background())
+	after := service.Snapshot()
+	if after.Forecast == nil || *after.Forecast.Points[0].Temperature != *first.Forecast.Points[0].Temperature || after.Attempt.Result != "error" {
+		t.Fatalf("invalid response replaced forecast: %+v", after)
+	}
+	restarted := weather.NewService(client, store, func() time.Time { return now })
+	if got := restarted.Snapshot().Forecast; got == nil || *got.Points[0].Temperature != *first.Forecast.Points[0].Temperature {
+		t.Fatal("last valid forecast not retained on disk")
+	}
+}
 
 func cottageSample(t *testing.T) string {
 	t.Helper()
@@ -95,6 +127,7 @@ func TestCottageWeatherInvalidResponses(t *testing.T) {
 		{"bad source time", "2026-11-17T15:04:04Z", "not-a-time"},
 		{"external result reference", "<om:resultTime>", `<om:resultTime xlink:href="https://example.invalid/time">`},
 		{"unknown frame", "<gml:timePosition>2026-11-17T15:04:04Z", `<gml:timePosition frame="urn:unknown">2026-11-17T15:04:04Z`},
+		{"unknown instant frame", `<gml:TimeInstant gml:id="time-1-1">`, `<gml:TimeInstant gml:id="time-1-1" frame="urn:unknown">`},
 		{"future analysis", "2026-11-17T12:00:00Z", "2026-11-18T12:00:00Z"},
 		{"wrong width", "5.0 6.91 12.7 169.0 32.0 0.9", "5.0 6.91 12.7 169.0 32.0"},
 	} {

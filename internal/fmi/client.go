@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"weather-station/internal/waterlevel"
+	"weather-station/internal/weather"
 )
 
 const maxResponseBytes = 2 << 20
@@ -70,6 +71,14 @@ func (c *Client) CottageWeather(ctx context.Context, now time.Time) ([]byte, err
 	q.Set("endtime", start.Add(48*time.Hour).Format(time.RFC3339))
 	u.RawQuery = q.Encode()
 	return c.fetch(ctx, u.String())
+}
+
+func (c *Client) CottageForecast(ctx context.Context, now time.Time) (*weather.Forecast, error) {
+	data, err := c.CottageWeather(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCottageWeather(data, now)
 }
 
 func (c *Client) fetch(ctx context.Context, rawURL string) ([]byte, error) {

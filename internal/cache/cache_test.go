@@ -10,7 +10,65 @@ import (
 	"time"
 
 	"weather-station/internal/waterlevel"
+	"weather-station/internal/weather"
 )
+
+type cottageSource struct{ value *weather.Forecast }
+
+func (s cottageSource) CottageForecast(context.Context, time.Time) (*weather.Forecast, error) {
+	return s.value, nil
+}
+
+func TestCottageAtomicWritesAndIsolation(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	normal := Store{Dir: dir}
+	value := 5.0
+	old := &weather.Forecast{
+		Requested:    weather.Location{Latitude: 60.434318, Longitude: 26.687825},
+		Returned:     weather.Location{Latitude: 60.43432, Longitude: 26.68783},
+		AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Units:  weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
+		Points: []weather.Point{{Time: now.Add(time.Hour), Temperature: &value}},
+	}
+	next := *old
+	next.AnalysisTime = now
+	obs := &waterlevel.Observation{ValueCM: 10, ObservedAt: now, FetchedAt: now}
+	if err := normal.SaveObservation(obs); err != nil {
+		t.Fatal(err)
+	}
+	if err := normal.SaveCottageWeather(old); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		broken   Store
+		code     string
+		diskTime time.Time
+	}{
+		{"before rename", Store{Dir: dir, beforeRename: func(string) error { return errors.New("interrupted") }}, "cache_error", old.AnalysisTime},
+		{"after rename", Store{Dir: dir, syncDir: func(string) error { return errors.New("sync") }}, "cache_durability_uncertain", next.AnalysisTime},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := normal.SaveCottageWeather(old); err != nil {
+				t.Fatal(err)
+			}
+			service := weather.NewService(cottageSource{&next}, tc.broken, func() time.Time { return now })
+			service.Refresh(context.Background())
+			state := service.Snapshot()
+			if !state.Forecast.AnalysisTime.Equal(old.AnalysisTime) || state.Attempt.ErrorCode == nil || *state.Attempt.ErrorCode != tc.code {
+				t.Fatalf("invalid state: %+v", state)
+			}
+			restarted := weather.NewService(cottageSource{&next}, normal, func() time.Time { return now })
+			if got := restarted.Snapshot().Forecast; got == nil || !got.AnalysisTime.Equal(tc.diskTime) {
+				t.Fatalf("restart state: %+v", got)
+			}
+			if got, err := normal.LoadObservation(); err != nil || got.ValueCM != 10 {
+				t.Fatalf("water level changed: %+v %v", got, err)
+			}
+		})
+	}
+}
 
 type observationSource struct{ value *waterlevel.Observation }
 

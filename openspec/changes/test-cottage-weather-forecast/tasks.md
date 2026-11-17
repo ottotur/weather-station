@@ -5,11 +5,11 @@
 - [x] 1.1 Laadi ennen parserin toteutusta `docs/feasibility/weather-wind-xml-schema.md`: vertaa tallennettua mökkivastausta ensisijaisiin skeemoihin ja dokumentoi paikka–aika- ja arvojoukkojen yhdistäminen, kentät ja yksiköt, puuttuvat arvot, koordinaatisto, lähdeajat ja viittaukset. Erota näytteen osoittama, skeeman sallima ja sovelluksen hyväksymä rakenne; varmista, että dokumentti sisältää lähdeviitteet ja hyväksymis- ja hylkäystapausten testimatriisin.
 - [x] 1.2 Lisää rajattu FMI-pistekysely; testaa URL:n koordinaattijärjestys, neljä parametria, 60 min askel ja enintään 48 h ikkuna ilman oikeaa verkkopyyntöä.
 - [x] 1.3 Jäsennä nimettyjen kenttien multipointcoverage; testaa versionhallinnan `cottage.xml`-näytteellä arvot, yksiköt, sijainti, ajat ja kenttäjärjestyksen vaihtuminen.
-- [ ] 1.4 Lisää synteettiset testit puuttuville arvoille, yksittäisille aukoille, epäkelvolle XML:lle, WFS-virheelle, aikaviitteille, koordinaattipoikkeamalle, väärälle yksikölle ja tuntemattomalle rakenteelle; varmista ettei aiempi kelvollinen tieto korvaudu virheellä.
+- [x] 1.4 Lisää synteettiset testit puuttuville arvoille, yksittäisille aukoille, epäkelvolle XML:lle, WFS-virheelle, aikaviitteille, koordinaattipoikkeamalle, väärälle yksikölle ja tuntemattomalle rakenteelle; varmista ettei aiempi kelvollinen tieto korvaudu virheellä.
 
 ## 2. Palvelu ja rajapinta
 
-- [ ] 2.1 Toteuta erillinen ajastus ja säävälimuisti; testaa välitön ensihaku, 60 minuutin rytmi, päällekkäisyyden esto, hakuvirhe, atomisen tallennuksen häiriöt ja uudelleenkäynnistys sekä vedenkorkeuden riippumattomuus.
+- [x] 2.1 Toteuta erillinen ajastus ja säävälimuisti; testaa välitön ensihaku, 60 minuutin rytmi, päällekkäisyyden esto, hakuvirhe, atomisen tallennuksen häiriöt ja uudelleenkäynnistys sekä vedenkorkeuden riippumattomuus.
 - [ ] 2.2 Toteuta lähdeaikojen, 12 tunnin tuoreusrajan ja kahden tunnin hakuhäiriörajan laskenta; testaa tarkat rajat, sama uudelleenhaettu ajo, tulevaisuuden malliaika, tyhjä käynnistys ja toipuminen.
 - [ ] 2.3 Lisää itsenäinen JSON-rajapinta; testaa null-arvot, kenttäkohtaiset viimeiset ajat, sisäiset aukot, rajat nykyhetki ja +48 h, ajan kuluminen ja kokonaan tyhjä ennuste sekä aiemman Haminan rajapinnan regressio.
 - [ ] 2.4 Dokumentoi rajapinnan kentät, yksiköt, lähdeajat, virhetilat ja kattavuus `docs/api.md`:ssä; tarkista esimerkit rajapintatestejä vasten.

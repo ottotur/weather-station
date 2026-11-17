@@ -147,6 +147,16 @@ func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) 
 	if err := checkIDs(root); err != nil {
 		return nil, err
 	}
+	for _, kind := range []string{"TimeInstant", "TimePeriod"} {
+		for _, object := range series.all(gml, kind) {
+			if frame, present := object.attribute("", "frame"); present && frame != "#ISO-8601" {
+				return nil, errors.New("unsupported time reference system")
+			}
+			if _, present := object.attribute(xlink, "href"); present {
+				return nil, errors.New("unsupported reference on time object")
+			}
+		}
+	}
 	phenomenon, err := child(series, om, "phenomenonTime")
 	if err != nil {
 		return nil, err
