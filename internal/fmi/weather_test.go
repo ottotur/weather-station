@@ -3,6 +3,7 @@ package fmi
 import (
 	"context"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"strings"
@@ -116,6 +117,7 @@ func TestCottageWeatherInvalidResponses(t *testing.T) {
 		{"unit reference", "param=Temperature&amp;language=eng", "param=Wrong&amp;language=eng"},
 		{"wrong CRS", "crs=4326&amp;time=unixtime", "crs=4258&amp;time=unixtime"},
 		{"wrong location", "60.43432 26.68783", "60.45 26.68783"},
+		{"wrong point reference", `xlink:href="#point-844637"`, `xlink:href="#other-point"`},
 		{"unknown mapping", "<gml:ruleDefinition>Linear</gml:ruleDefinition>", "<gml:ruleDefinition>Spiral</gml:ruleDefinition>"},
 		{"no mapping", `<gml:coverageFunction>
             <gml:CoverageMappingRule>
@@ -156,6 +158,30 @@ func TestCottageWeatherHourGap(t *testing.T) {
 	}
 	if len(f.Points) != 48 || f.Points[1].Time.Sub(f.Points[0].Time) != 2*time.Hour {
 		t.Fatal("source hour gap was not preserved")
+	}
+}
+
+func TestCottageWeatherMetadataQueryOrder(t *testing.T) {
+	s := cottageSample(t)
+	old := "observableProperty=forecast&amp;param=Temperature&amp;language=eng"
+	next := "language=eng&amp;param=Temperature&amp;observableProperty=forecast"
+	if !strings.Contains(s, old) {
+		t.Fatal("metadata reference not found")
+	}
+	s = strings.Replace(s, old, next, 1)
+	if _, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCottageDistanceLimit(t *testing.T) {
+	// An angular latitude displacement is converted using the same Earth radius.
+	delta := 180 / (math.Pi * 6371008.8)
+	if distance(cottageLatitude+0.999*delta, cottageLongitude) >= 1 {
+		t.Fatal("distance below one metre rejected")
+	}
+	if distance(cottageLatitude+1.001*delta, cottageLongitude) < 1 {
+		t.Fatal("distance above one metre accepted")
 	}
 }
 

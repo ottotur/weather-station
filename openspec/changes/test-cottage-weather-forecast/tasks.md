@@ -23,5 +23,5 @@
 ## 4. Kokonaisuuden hyväksyntä
 
 - [x] 4.1 Aja offline-ketjutesti tallennetusta FMI-näytteestä palvelun ja rajapinnan kautta näkymään; varmista myös lyhennetty ja osittain puuttuva synteettinen vastaus.
-- [ ] 4.2 Aja `python3 docs/feasibility/evidence/weather-wind/verify.py`, `go test ./...` sekä projektin web-testit, tyyppitarkistus ja build; kirjaa tulokset ja korjaa regressiot.
-- [ ] 4.3 Tarkista hyväksymisehdot spesifikaation kaikkia skenaarioita vasten, dokumentoi tekemättä jääneet aidon laitteen ja käyttöympäristön testit sekä varmista ettei niitä väitetä suoritetuiksi.
+- [x] 4.2 Aja `python3 docs/feasibility/evidence/weather-wind/verify.py`, `go test ./...` sekä projektin web-testit, tyyppitarkistus ja build; kirjaa tulokset ja korjaa regressiot.
+- [x] 4.3 Tarkista hyväksymisehdot spesifikaation kaikkia skenaarioita vasten, dokumentoi tekemättä jääneet aidon laitteen ja käyttöympäristön testit sekä varmista ettei niitä väitetä suoritetuiksi.

@@ -15,6 +15,7 @@ import (
 const (
 	gmlcov           = "http://www.opengis.net/gmlcov/1.0"
 	sams             = "http://www.opengis.net/samplingSpatial/2.0"
+	target           = "http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1"
 	weatherCRS       = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4326&time=unixtime"
 	pointCRS         = "http://www.opengis.net/def/crs/EPSG/0/4326"
 	weatherProcess   = "http://xml.fmi.fi/inspire/process/harmonie_scandinavia_surface"
@@ -148,7 +149,7 @@ func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) 
 		return nil, err
 	}
 	for _, kind := range []string{"TimeInstant", "TimePeriod"} {
-		for _, object := range series.all(gml, kind) {
+		for _, object := range root.all(gml, kind) {
 			if frame, present := object.attribute("", "frame"); present && frame != "#ISO-8601" {
 				return nil, errors.New("unsupported time reference system")
 			}
@@ -220,6 +221,10 @@ func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) 
 	shape, err := path(series, xmlPath{om, "featureOfInterest"}, xmlPath{sams, "SF_SpatialSamplingFeature"}, xmlPath{sams, "shape"}, xmlPath{gml, "MultiPoint"}, xmlPath{gml, "pointMembers"}, xmlPath{gml, "Point"})
 	if err != nil || shape.attr("", "srsName") != pointCRS || shape.attr("", "srsDimension") != "2" {
 		return nil, errors.New("invalid representative point")
+	}
+	representative, err := one(series, target, "representativePoint")
+	if err != nil || shape.attr(gml, "id") == "" || representative.attr(xlink, "href") != "#"+shape.attr(gml, "id") {
+		return nil, errors.New("invalid representative point reference")
 	}
 	pos, err := child(shape, gml, "pos")
 	if err != nil {
