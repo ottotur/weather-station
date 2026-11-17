@@ -2,9 +2,10 @@
 
 ## 1. Lähde ja tulkinta
 
-- [ ] 1.1 Lisää rajattu FMI-pistekysely; testaa URL:n koordinaattijärjestys, neljä parametria, 60 min askel ja enintään 48 h ikkuna ilman oikeaa verkkopyyntöä.
-- [ ] 1.2 Jäsennä nimettyjen kenttien multipointcoverage; testaa versionhallinnan `cottage.xml`-näytteellä arvot, yksiköt, sijainti, ajat ja kenttäjärjestyksen vaihtuminen.
-- [ ] 1.3 Lisää synteettiset testit puuttuville arvoille, yksittäisille aukoille, epäkelvolle XML:lle, WFS-virheelle, aikaviitteille, koordinaattipoikkeamalle, väärälle yksikölle ja tuntemattomalle rakenteelle; varmista ettei aiempi kelvollinen tieto korvaudu virheellä.
+- [ ] 1.1 Laadi ennen parserin toteutusta `docs/feasibility/weather-wind-xml-schema.md`: vertaa tallennettua mökkivastausta ensisijaisiin skeemoihin ja dokumentoi paikka–aika- ja arvojoukkojen yhdistäminen, kentät ja yksiköt, puuttuvat arvot, koordinaatisto, lähdeajat ja viittaukset. Erota näytteen osoittama, skeeman sallima ja sovelluksen hyväksymä rakenne; varmista, että dokumentti sisältää lähdeviitteet ja hyväksymis- ja hylkäystapausten testimatriisin.
+- [ ] 1.2 Lisää rajattu FMI-pistekysely; testaa URL:n koordinaattijärjestys, neljä parametria, 60 min askel ja enintään 48 h ikkuna ilman oikeaa verkkopyyntöä.
+- [ ] 1.3 Jäsennä nimettyjen kenttien multipointcoverage; testaa versionhallinnan `cottage.xml`-näytteellä arvot, yksiköt, sijainti, ajat ja kenttäjärjestyksen vaihtuminen.
+- [ ] 1.4 Lisää synteettiset testit puuttuville arvoille, yksittäisille aukoille, epäkelvolle XML:lle, WFS-virheelle, aikaviitteille, koordinaattipoikkeamalle, väärälle yksikölle ja tuntemattomalle rakenteelle; varmista ettei aiempi kelvollinen tieto korvaudu virheellä.
 
 ## 2. Palvelu ja rajapinta
 
