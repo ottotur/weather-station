@@ -93,3 +93,81 @@ test('oikea Go-palvelin: haku, katko, vanheneminen, uudelleenkäynnistys ja toip
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('mökkisää: tallenne ja osittainen lyhyt ennuste lähteestä näkymään', async ({ page }) => {
+  test.setTimeout(120_000);
+  const root = resolve('..');
+  const dir = mkdtempSync(join(process.env.WEATHER_E2E_TMPDIR ?? tmpdir(), 'cottage-e2e-'));
+  const binary = join(dir, 'weather-station');
+  const sample = readFileSync(join(root, 'docs/feasibility/evidence/weather-wind/cottage.xml'), 'utf8');
+  let child: ChildProcess | undefined;
+  let mock: Server | undefined;
+  let current = sample;
+  try {
+    execFileSync('go', ['build', '-o', binary, './cmd/weather-station'], { cwd: root });
+    mock = createServer((req, res) => {
+      const query = new URL(req.url!, 'http://localhost').searchParams.get('storedquery_id') ?? '';
+      if (query.includes('harmonie')) res.end(current);
+      else { res.writeHead(503); res.end(); }
+    });
+    await new Promise<void>(resolve => mock!.listen(0, '127.0.0.1', resolve));
+    const sourcePort = (mock.address() as { port: number }).port;
+    const allocate = createNetServer();
+    await new Promise<void>(resolve => allocate.listen(0, '127.0.0.1', resolve));
+    const appPort = (allocate.address() as { port: number }).port;
+    await new Promise<void>((resolve, reject) => allocate.close(err => err ? reject(err) : resolve()));
+    const url = `http://127.0.0.1:${appPort}`;
+    async function start(cache: string) {
+      child = spawn(binary, [], { cwd: root, env: { ...process.env,
+        WEATHER_LISTEN: `127.0.0.1:${appPort}`, WEATHER_SOURCE_URL: `http://127.0.0.1:${sourcePort}/wfs`,
+        WEATHER_CACHE_DIR: join(dir, cache), WEATHER_STATIC_DIR: join(root, 'web/dist'), WEATHER_TEST_NOW: '2026-11-17T18:06:00Z'
+      }, stdio: 'ignore' });
+      await expect.poll(async () => {
+        try {
+          const r = await fetch(`${url}/api/weather/cottage`);
+          return (await r.json()).attempt.result;
+        } catch { return 'pending'; }
+      }, { timeout: 10_000 }).toBe('success');
+    }
+    async function stop() {
+      if (!child) return;
+      const running = child;
+      child = undefined;
+      await new Promise<void>((resolve, reject) => {
+        running.once('exit', () => resolve());
+        if (!running.kill('SIGTERM')) reject(new Error('Go process did not stop'));
+      });
+    }
+    await start('full');
+    await page.goto(url);
+    const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
+    await expect(region).toBeVisible();
+    await expect(region.locator('tbody tr')).toHaveCount(48);
+    await expect(region.locator('tbody tr').first()).toContainText('6,37');
+    await stop();
+
+    current = sample.replace(
+      /(<gmlcov:positions>)([\s\S]*?)(<\/gmlcov:positions>)/,
+      (_, open: string, content: string, close: string) => open + content.trim().split('\n').slice(0, 3).join('\n') + close
+    ).replace(
+      /(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/,
+      (_, open: string, content: string, close: string) => open + content.trim().split('\n').slice(0, 3).join('\n').replace('4.7 6.37 12.2', '4.7 6.37 NaN') + close
+    );
+    await start('partial');
+    await page.goto(url);
+    await expect(region.locator('tbody tr')).toHaveCount(2);
+    await expect(region.locator('tbody tr').first()).toContainText('Puuttuu');
+    await expect(page.getByText(/Puuska: viimeinen arvo.*alle 48 h/)).toBeVisible();
+    await stop();
+  } finally {
+    if (child) {
+      const running = child;
+      await new Promise<void>(resolve => {
+        running.once('exit', () => resolve());
+        if (!running.kill('SIGTERM')) resolve();
+      });
+    }
+    if (mock) await new Promise<void>(resolve => mock!.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
