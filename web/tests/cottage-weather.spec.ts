@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 const forecast = {
-  serverTime: '2026-10-25T00:00:00Z',
+  serverTime: '2026-10-24T23:59:00Z',
+  requested: { latitude: 60.434318, longitude: 26.687825 },
   status: 'fresh',
   fetchError: false,
   attempt: { result: 'success', errorCode: null },
@@ -47,7 +48,7 @@ test('puute, vanhentuminen, hakuhäiriö ja yhteyskatko', async ({ page }) => {
   disconnected = true;
   await page.clock.fastForward('01:01');
   await expect(section.getByText(/tuoreutta ei voi varmistaa/)).toBeVisible();
-  await expect(section.getByText('180 etelästä')).toBeVisible();
+  await expect(section.getByText('180 etelästä')).toHaveCount(0);
 });
 
 test('tyhjä ennuste', async ({ page }) => {
@@ -70,4 +71,18 @@ test('lataustila ennen vastausta', async ({ page }) => {
   await expect(page.getByText('Ladataan sääennustetta…')).toBeVisible();
   release();
   await expect(page.getByText('180 etelästä')).toBeVisible();
+});
+
+test('yhteyskatkossa menneet ennusteet poistuvat ja kattavuus päivittyy', async ({ page }) => {
+  let disconnected = false;
+  await page.clock.install({ time: new Date(forecast.serverTime) });
+  await page.route('**/api/weather/cottage', route => disconnected ? route.abort() : route.fulfill({ json: forecast }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  await expect(section.getByText('180 etelästä')).toBeVisible();
+  disconnected = true;
+  await page.clock.fastForward('01:01:00');
+  await expect(section.getByText(/tuoreutta ei voi varmistaa/)).toBeVisible();
+  await expect(section.locator('tbody tr')).toHaveCount(0);
+  await expect(section.getByText('Puuska: ei tulevia arvoja')).toBeVisible();
 });

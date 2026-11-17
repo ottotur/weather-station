@@ -72,3 +72,18 @@ func TestCottageWeatherAPIEmpty(t *testing.T) {
 		t.Fatalf("bad empty response: %s", w.Body.String())
 	}
 }
+
+func TestCottageWeatherAPIUsesSuppliedLocation(t *testing.T) {
+	now := time.Now().UTC()
+	location := weather.Location{Latitude: 61.25, Longitude: 27.5}
+	service := weather.NewService(nil, weatherStore{}, func() time.Time { return now })
+	api := CottageWeatherAPI{Service: service, Now: func() time.Time { return now }, Requested: &location}
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/weather/cottage", nil))
+	var response struct {
+		Requested weather.Location `json:"requested"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || response.Requested != location {
+		t.Fatalf("unexpected requested point: %+v, %v", response.Requested, err)
+	}
+}

@@ -47,7 +47,8 @@ func (s *testStore) SaveCottageWeather(f *Forecast) error {
 func TestRefreshPreservesForecast(t *testing.T) {
 	now := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
 	old := &Forecast{AnalysisTime: now.Add(-time.Hour)}
-	newer := &Forecast{AnalysisTime: now}
+	value := 1.0
+	newer := &Forecast{AnalysisTime: now, Points: []Point{{Time: now.Add(time.Hour), Temperature: &value}}}
 	source := &testSource{value: newer}
 	store := &testStore{value: old}
 	s := NewService(source, store, func() time.Time { return now })
@@ -150,4 +151,84 @@ func TestStatusAndFetchErrorBoundaries(t *testing.T) {
 	if s.FetchError(now) {
 		t.Fatal("successful retry should recover")
 	}
+}
+
+type advancingSource struct {
+	clock *time.Time
+	value *Forecast
+}
+
+func (s advancingSource) CottageForecast(_ context.Context, _ time.Time) (*Forecast, error) {
+	*s.clock = s.clock.Add(2 * time.Second)
+	return s.value, nil
+}
+
+func TestLateResponseDoesNotReplaceForecast(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 59, 59, 0, time.UTC)
+	value := 1.0
+	old := &Forecast{AnalysisTime: now.Add(-time.Hour)}
+	next := &Forecast{AnalysisTime: now, Points: []Point{{Time: now.Add(time.Second), Temperature: &value}}}
+	store := &testStore{value: old}
+	s := NewService(advancingSource{clock: &now, value: next}, store, func() time.Time { return now })
+	s.Refresh(context.Background())
+	if got := s.Snapshot(); !got.Forecast.AnalysisTime.Equal(old.AnalysisTime) || got.Attempt.Result != "error" {
+		t.Fatalf("expired response replaced previous forecast: %+v", got)
+	}
+	if store.value != old {
+		t.Fatal("expired response replaced persisted forecast")
+	}
+}
+
+func TestScheduleStartsTickerBeforeSlowFirstRefresh(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	created := make(chan struct{}, 1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		schedule(ctx, time.Hour, func(context.Context) { close(started); <-release }, func(time.Duration) (<-chan time.Time, func()) {
+			created <- struct{}{}
+			return make(chan time.Time), func() {}
+		})
+	}()
+	<-started
+	select {
+	case <-created:
+	case <-time.After(100 * time.Millisecond):
+		close(release)
+		cancel()
+		<-done
+		t.Fatal("ticker started only after slow refresh")
+	}
+	close(release)
+	cancel()
+	<-done
+}
+
+func TestScheduleSkipsTicksDuringSlowRefresh(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ticks := make(chan time.Time)
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		schedule(ctx, time.Hour, func(context.Context) {
+			started <- struct{}{}
+			<-release
+		}, func(time.Duration) (<-chan time.Time, func()) { return ticks, func() {} })
+	}()
+	<-started
+	ticks <- time.Now()
+	select {
+	case <-started:
+		t.Fatal("overlapping scheduled refresh")
+	default:
+	}
+	close(release)
+	cancel()
+	<-done
 }

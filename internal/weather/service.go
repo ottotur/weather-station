@@ -3,10 +3,11 @@ package weather
 import (
 	"context"
 	"errors"
+	"math"
 	"sync"
 	"time"
 
-	"weather-station/internal/waterlevel"
+	"weather-station/internal/persistence"
 )
 
 type Source interface {
@@ -120,6 +121,9 @@ func (s *Service) Refresh(ctx context.Context) {
 	defer s.refreshMu.Unlock()
 	now := s.now().UTC()
 	forecast, sourceErr := s.source.CottageForecast(ctx, now)
+	if sourceErr == nil && !hasFutureValues(forecast, s.now().UTC()) {
+		sourceErr = errors.New("forecast has no current or future values")
+	}
 	var cacheErr error
 	if sourceErr == nil {
 		cacheErr = s.store.SaveCottageWeather(forecast)
@@ -129,7 +133,7 @@ func (s *Service) Refresh(ctx context.Context) {
 	switch {
 	case sourceErr != nil:
 		code = "source_error"
-	case errors.Is(cacheErr, waterlevel.ErrDurabilityUncertain):
+	case errors.Is(cacheErr, persistence.ErrDurabilityUncertain):
 		code = "cache_durability_uncertain"
 	case cacheErr != nil:
 		code = "cache_error"
@@ -146,6 +150,23 @@ func (s *Service) Refresh(ctx context.Context) {
 	}
 }
 
+func hasFutureValues(f *Forecast, now time.Time) bool {
+	if f == nil {
+		return false
+	}
+	for _, point := range f.Points {
+		if point.Time.Before(now) || point.Time.After(now.Add(48*time.Hour)) {
+			continue
+		}
+		for _, value := range []*float64{point.Temperature, point.WindSpeed, point.WindGust, point.WindDirection} {
+			if value != nil && !math.IsNaN(*value) && !math.IsInf(*value, 0) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (s *Service) Run(ctx context.Context) {
 	go schedule(ctx, time.Hour, s.Refresh, func(d time.Duration) (<-chan time.Time, func()) {
 		ticker := time.NewTicker(d)
@@ -154,16 +175,27 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func schedule(ctx context.Context, interval time.Duration, refresh func(context.Context), newTicker func(time.Duration) (<-chan time.Time, func())) {
-	refresh(ctx)
-	for ctx.Err() == nil {
-		ticks, stop := newTicker(interval)
+	ticks, stop := newTicker(interval)
+	defer stop()
+	active := make(chan struct{}, 1)
+	start := func() {
+		select {
+		case active <- struct{}{}:
+			go func() {
+				defer func() { <-active }()
+				refresh(ctx)
+			}()
+		default:
+			// Skip ticks while a fetch is running instead of queuing a retry.
+		}
+	}
+	start()
+	for {
 		select {
 		case <-ctx.Done():
-			stop()
 			return
 		case <-ticks:
-			stop()
-			refresh(ctx)
+			start()
 		}
 	}
 }

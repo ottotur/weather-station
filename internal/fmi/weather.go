@@ -13,14 +13,12 @@ import (
 )
 
 const (
-	gmlcov           = "http://www.opengis.net/gmlcov/1.0"
-	sams             = "http://www.opengis.net/samplingSpatial/2.0"
-	target           = "http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1"
-	weatherCRS       = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4326&time=unixtime"
-	pointCRS         = "http://www.opengis.net/def/crs/EPSG/0/4326"
-	weatherProcess   = "http://xml.fmi.fi/inspire/process/harmonie_scandinavia_surface"
-	cottageLatitude  = 60.434318
-	cottageLongitude = 26.687825
+	gmlcov         = "http://www.opengis.net/gmlcov/1.0"
+	sams           = "http://www.opengis.net/samplingSpatial/2.0"
+	target         = "http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1"
+	weatherCRS     = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4326&time=unixtime"
+	pointCRS       = "http://www.opengis.net/def/crs/EPSG/0/4326"
+	weatherProcess = "http://xml.fmi.fi/inspire/process/harmonie_scandinavia_surface"
 )
 
 // child requires exactly one direct child, not just a matching descendant.
@@ -88,20 +86,10 @@ func coordinates(s string) (float64, float64, error) {
 	}
 	lat, e1 := strconv.ParseFloat(parts[0], 64)
 	lon, e2 := strconv.ParseFloat(parts[1], 64)
-	if e1 != nil || e2 != nil || math.IsNaN(lat) || math.IsNaN(lon) || math.IsInf(lat, 0) || math.IsInf(lon, 0) {
+	if e1 != nil || e2 != nil || !(weather.Location{Latitude: lat, Longitude: lon}).Valid() {
 		return 0, 0, errors.New("invalid coordinates")
 	}
 	return lat, lon, nil
-}
-
-// distance uses the same mean-earth-radius haversine convention as the feasibility report.
-func distance(lat, lon float64) float64 {
-	const radius = 6371008.8
-	toRad := math.Pi / 180
-	dlat := (lat - cottageLatitude) * toRad
-	dlon := (lon - cottageLongitude) * toRad
-	a := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(cottageLatitude*toRad)*math.Cos(lat*toRad)*math.Sin(dlon/2)*math.Sin(dlon/2)
-	return 2 * radius * math.Asin(math.Sqrt(a))
 }
 
 func weatherValue(name, text string) *float64 {
@@ -116,6 +104,13 @@ func weatherValue(name, text string) *float64 {
 
 // ParseCottageWeather parses the limited FMI MultiPointCoverage representation.
 func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) {
+	return parseCottageWeather(data, now, weather.DefaultCottageLocation())
+}
+
+func parseCottageWeather(data []byte, now time.Time, requested weather.Location) (*weather.Forecast, error) {
+	if !requested.Valid() {
+		return nil, errors.New("invalid requested point")
+	}
 	root, err := document(data)
 	if err != nil {
 		return nil, err
@@ -231,7 +226,7 @@ func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) 
 		return nil, err
 	}
 	lat, lon, err := coordinates(pos.Text)
-	if err != nil || distance(lat, lon) >= 1 {
+	if err != nil || !(weather.Location{Latitude: lat, Longitude: lon}).WithinMetre(requested) {
 		return nil, errors.New("wrong representative point")
 	}
 	coverage, err := path(series, xmlPath{om, "result"}, xmlPath{gmlcov, "MultiPointCoverage"})
@@ -282,7 +277,7 @@ func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) 
 		return nil, errors.New("inconsistent coverage dimensions")
 	}
 	f := &weather.Forecast{
-		Requested:    weather.Location{Latitude: cottageLatitude, Longitude: cottageLongitude},
+		Requested:    requested,
 		Returned:     weather.Location{Latitude: lat, Longitude: lon},
 		AnalysisTime: analysis, ResultTime: result, FetchedAt: now,
 		Units: weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
@@ -290,7 +285,7 @@ func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) 
 	future := false
 	for i := 0; i < len(p)/3; i++ {
 		pointLat, pointLon, err := coordinates(p[i*3] + " " + p[i*3+1])
-		if err != nil || distance(pointLat, pointLon) >= 1 || pointLat != lat || pointLon != lon {
+		if err != nil || !(weather.Location{Latitude: pointLat, Longitude: pointLon}).WithinMetre(f.Requested) || pointLat != lat || pointLon != lon {
 			return nil, errors.New("inconsistent domain point")
 		}
 		seconds, err := strconv.ParseInt(p[i*3+2], 10, 64)

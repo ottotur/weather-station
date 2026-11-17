@@ -5,10 +5,12 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"weather-station/internal/persistence"
 )
 
 // ErrDurabilityUncertain means the file was replaced but directory sync failed.
-var ErrDurabilityUncertain = errors.New("cache durability uncertain")
+var ErrDurabilityUncertain = persistence.ErrDurabilityUncertain
 
 // ErrUnitMetadata means a source unit is contradictory or cannot be interpreted safely.
 var ErrUnitMetadata = errors.New("invalid source unit metadata")

@@ -10,14 +10,16 @@ import (
 	"path/filepath"
 	"time"
 
+	"weather-station/internal/persistence"
 	"weather-station/internal/waterlevel"
 	"weather-station/internal/weather"
 )
 
 type Store struct {
-	Dir          string
-	syncDir      func(string) error
-	beforeRename func(string) error
+	Dir             string
+	CottageLocation *weather.Location
+	syncDir         func(string) error
+	beforeRename    func(string) error
 }
 
 type envelope[T any] struct {
@@ -61,7 +63,7 @@ func (s Store) write(name string, value any) (err error) {
 		syncDir = syncDirectory
 	}
 	if err := syncDir(s.Dir); err != nil {
-		return fmt.Errorf("%w: %v", waterlevel.ErrDurabilityUncertain, err)
+		return fmt.Errorf("%w: %v", persistence.ErrDurabilityUncertain, err)
 	}
 	return nil
 }
@@ -167,21 +169,20 @@ func (s Store) LoadForecast() (*waterlevel.Forecast, error) {
 	return f, nil
 }
 
-func validCottageWeather(f *weather.Forecast) error {
+func (s Store) cottageLocation() weather.Location {
+	if s.CottageLocation != nil {
+		return *s.CottageLocation
+	}
+	return weather.DefaultCottageLocation()
+}
+
+func validCottageWeather(f *weather.Forecast, requested weather.Location) error {
 	if f == nil || f.AnalysisTime.IsZero() || f.ResultTime.IsZero() || f.FetchedAt.IsZero() ||
-		f.AnalysisTime.After(f.FetchedAt) || f.Requested.Latitude != 60.434318 || f.Requested.Longitude != 26.687825 ||
+		!requested.Valid() || f.AnalysisTime.After(f.FetchedAt) || f.Requested != requested ||
 		f.Units != (weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"}) || len(f.Points) == 0 {
 		return errors.New("invalid cached cottage forecast")
 	}
-	if math.IsNaN(f.Returned.Latitude) || math.IsNaN(f.Returned.Longitude) || math.IsInf(f.Returned.Latitude, 0) || math.IsInf(f.Returned.Longitude, 0) {
-		return errors.New("invalid cached location")
-	}
-	const radius = 6371008.8
-	rad := math.Pi / 180
-	dlat := (f.Returned.Latitude - f.Requested.Latitude) * rad
-	dlon := (f.Returned.Longitude - f.Requested.Longitude) * rad
-	a := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(f.Returned.Latitude*rad)*math.Cos(f.Requested.Latitude*rad)*math.Sin(dlon/2)*math.Sin(dlon/2)
-	if 2*radius*math.Asin(math.Sqrt(a)) >= 1 {
+	if !f.Returned.WithinMetre(f.Requested) {
 		return errors.New("invalid cached location")
 	}
 	var previous time.Time
@@ -208,18 +209,18 @@ func validCottageWeather(f *weather.Forecast) error {
 }
 
 func (s Store) SaveCottageWeather(f *weather.Forecast) error {
-	if err := validCottageWeather(f); err != nil {
+	if err := validCottageWeather(f, s.cottageLocation()); err != nil {
 		return err
 	}
-	return s.write("cottage-weather.json", envelope[*weather.Forecast]{Version: 1, Source: "FMI", Station: "60.434318,26.687825", Parameter: "cottage-weather", Data: f})
+	return s.write("cottage-weather.json", envelope[*weather.Forecast]{Version: 1, Source: "FMI", Station: s.cottageLocation().Key(), Parameter: "cottage-weather", Data: f})
 }
 
 func (s Store) LoadCottageWeather() (*weather.Forecast, error) {
-	f, err := read[*weather.Forecast](s, "cottage-weather.json", "60.434318,26.687825", "cottage-weather")
+	f, err := read[*weather.Forecast](s, "cottage-weather.json", s.cottageLocation().Key(), "cottage-weather")
 	if err != nil {
 		return nil, fmt.Errorf("cottage weather cache: %w", err)
 	}
-	if err := validCottageWeather(f); err != nil {
+	if err := validCottageWeather(f, s.cottageLocation()); err != nil {
 		return nil, err
 	}
 	return f, nil

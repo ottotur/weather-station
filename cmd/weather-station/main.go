@@ -15,14 +15,14 @@ import (
 )
 
 func handler(staticDir string, service *waterlevel.Service, now func() time.Time) http.Handler {
-	return handlerWithWeather(staticDir, service, nil, now)
+	return handlerWithWeather(staticDir, service, nil, nil, now)
 }
 
-func handlerWithWeather(staticDir string, service *waterlevel.Service, weatherService *weather.Service, now func() time.Time) http.Handler {
+func handlerWithWeather(staticDir string, service *waterlevel.Service, weatherService *weather.Service, location *weather.Location, now func() time.Time) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/water-level/hamina", httpapi.API{Service: service, Now: now})
 	if weatherService != nil {
-		mux.Handle("/api/weather/cottage", httpapi.CottageWeatherAPI{Service: weatherService, Now: now})
+		mux.Handle("/api/weather/cottage", httpapi.CottageWeatherAPI{Service: weatherService, Requested: location, Now: now})
 	}
 	mux.Handle("/", http.FileServer(http.Dir(staticDir)))
 	return mux
@@ -35,8 +35,11 @@ func main() {
 	}
 	service := waterlevel.NewService(fmi.NewClient(c.sourceURL), cache.Store{Dir: c.cacheDir}, c.now)
 	service.Run(context.Background())
-	weatherService := weather.NewService(fmi.NewClient(c.sourceURL), cache.Store{Dir: c.cacheDir}, c.now)
+	location := weather.DefaultCottageLocation()
+	weatherClient := fmi.NewClient(c.sourceURL)
+	weatherClient.CottageLocation = location
+	weatherService := weather.NewService(weatherClient, cache.Store{Dir: c.cacheDir, CottageLocation: &location}, c.now)
 	weatherService.Run(context.Background())
 	log.Printf("Keskeneräinen kehitysrunko: http://%s", c.listen)
-	log.Fatal(http.ListenAndServe(c.listen, handlerWithWeather(c.staticDir, service, weatherService, c.now)))
+	log.Fatal(http.ListenAndServe(c.listen, handlerWithWeather(c.staticDir, service, weatherService, &location, c.now)))
 }

@@ -1,11 +1,45 @@
 // Package weather contains the source-independent cottage forecast data.
 package weather
 
-import "time"
+import (
+	"math"
+	"strconv"
+	"time"
+)
 
 type Location struct {
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
+}
+
+// DefaultCottageLocation is the currently selected test point. A future
+// configuration loader can supply a Location through the same value type.
+func DefaultCottageLocation() Location {
+	return Location{Latitude: 60.434318, Longitude: 26.687825}
+}
+
+func (l Location) Key() string {
+	return strconv.FormatFloat(l.Latitude, 'f', 6, 64) + "," + strconv.FormatFloat(l.Longitude, 'f', 6, 64)
+}
+
+func (l Location) Valid() bool {
+	return !math.IsNaN(l.Latitude) && !math.IsNaN(l.Longitude) &&
+		!math.IsInf(l.Latitude, 0) && !math.IsInf(l.Longitude, 0) &&
+		l.Latitude >= -90 && l.Latitude <= 90 && l.Longitude >= -180 && l.Longitude <= 180
+}
+
+// WithinMetre compares valid EPSG:4326 locations using mean-earth-radius haversine.
+func (l Location) WithinMetre(other Location) bool {
+	if !l.Valid() || !other.Valid() {
+		return false
+	}
+	const radius = 6371008.8
+	rad := math.Pi / 180
+	dlat := (l.Latitude - other.Latitude) * rad
+	dlon := (l.Longitude - other.Longitude) * rad
+	a := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(l.Latitude*rad)*math.Cos(other.Latitude*rad)*math.Sin(dlon/2)*math.Sin(dlon/2)
+	distance := 2 * radius * math.Asin(math.Sqrt(a))
+	return !math.IsNaN(distance) && !math.IsInf(distance, 0) && distance < 1
 }
 
 type Point struct {

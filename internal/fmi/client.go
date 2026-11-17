@@ -15,12 +15,13 @@ import (
 const maxResponseBytes = 2 << 20
 
 type Client struct {
-	BaseURL string
-	HTTP    *http.Client
+	BaseURL         string
+	HTTP            *http.Client
+	CottageLocation weather.Location
 }
 
 func NewClient(baseURL string) *Client {
-	return &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 30 * time.Second}}
+	return &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 30 * time.Second}, CottageLocation: weather.DefaultCottageLocation()}
 }
 
 func (c *Client) get(ctx context.Context, query string, now time.Time, forecast bool) ([]byte, error) {
@@ -64,7 +65,7 @@ func (c *Client) CottageWeather(ctx context.Context, now time.Time) ([]byte, err
 	q.Set("version", "2.0.0")
 	q.Set("request", "GetFeature")
 	q.Set("storedquery_id", "fmi::forecast::harmonie::surface::point::multipointcoverage")
-	q.Set("latlon", "60.434318,26.687825")
+	q.Set("latlon", c.CottageLocation.Key())
 	q.Set("parameters", "Temperature,WindSpeedMS,WindGust,WindDirection")
 	q.Set("timestep", "60")
 	q.Set("starttime", start.Format(time.RFC3339))
@@ -78,7 +79,7 @@ func (c *Client) CottageForecast(ctx context.Context, now time.Time) (*weather.F
 	if err != nil {
 		return nil, err
 	}
-	return ParseCottageWeather(data, now)
+	return parseCottageWeather(data, now, c.CottageLocation)
 }
 
 func (c *Client) fetch(ctx context.Context, rawURL string) ([]byte, error) {

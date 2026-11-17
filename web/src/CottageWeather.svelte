@@ -5,6 +5,7 @@
   type Point = { time: string } & Record<Field, number | null>;
   type Forecast = {
     serverTime: string;
+    requested: { latitude: number; longitude: number };
     status: string;
     fetchError: boolean;
     attempt: { result: string; errorCode: string | null };
@@ -27,7 +28,17 @@
   let data: Forecast | null = $state(null);
   let loading = $state(true);
   let disconnected = $state(false);
+  let currentTime = $state(0);
+  let receivedAt = 0;
   let pending = false;
+  let visiblePoints: Point[] = $derived.by(() => data?.points.filter(point => Date.parse(point.time) >= currentTime) ?? []);
+  const visibleCoverage = (field: Field) => {
+    const value = data?.coverage[field] ?? null;
+    return value && Date.parse(value) >= currentTime ? value : null;
+  };
+  const updateTime = () => {
+    if (data) currentTime = Date.parse(data.serverTime) + Math.max(0, performance.now() - receivedAt);
+  };
   async function refresh() {
     if (pending) return;
     pending = true;
@@ -37,6 +48,8 @@
       const response = await fetch('/api/weather/cottage', { cache: 'no-store', signal: controller.signal });
       if (!response.ok) throw new Error('Palvelinvirhe');
       data = await response.json() as Forecast;
+      receivedAt = performance.now();
+      updateTime();
       disconnected = false;
     } catch {
       disconnected = true;
@@ -49,15 +62,16 @@
   onMount(() => {
     void refresh();
     const timer = window.setInterval(refresh, 60_000);
-    const visibility = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const clock = window.setInterval(updateTime, 1_000);
+    const visibility = () => { if (document.visibilityState === 'visible') { updateTime(); void refresh(); } };
     document.addEventListener('visibilitychange', visibility);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visibility); };
+    return () => { clearInterval(timer); clearInterval(clock); document.removeEventListener('visibilitychange', visibility); };
   });
 </script>
 
 <section aria-labelledby="cottage-weather-title">
   <h2 id="cottage-weather-title">Testimökin sää- ja tuuliennuste</h2>
-  <p>Testipiste 60.434318, 26.687825 · säämallin ennuste</p>
+  <p>Testipiste{#if data?.requested}{' '}{data.requested.latitude.toFixed(6)}, {data.requested.longitude.toFixed(6)}{/if} · säämallin ennuste</p>
   {#if loading}<p role="status">Ladataan sääennustetta…</p>{/if}
   {#if disconnected}<p role="status">Sääennusteen yhteys paikalliseen palvelimeen katkesi. Viimeksi saadun tiedon tuoreutta ei voi varmistaa.</p>{/if}
   {#if data}
@@ -65,22 +79,22 @@
     {#if data.fetchError}<p>Sääennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
     {#if data.attempt.errorCode === 'cache_durability_uncertain'}<p>Tallennuksen pysyvyys on epävarma.</p>{/if}
     {#if data.metadata}<p>Mallin viiteaika {formatTime(data.metadata.analysisTime)}.</p>{/if}
-    {#if data.points.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
+    {#if visiblePoints.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
     <h3>Ennusteen kattavuus</h3>
     <p>Kattavuus voi olla alle 48 tuntia; puuttuvia arvoja tai tunteja ei arvioida.</p>
     <ul>
       {#each fields as field}
-        <li>{field.name}: {data.coverage[field.key] ? `viimeinen arvo ${formatTime(data.coverage[field.key]!)}${Date.parse(data.coverage[field.key]!) < Date.parse(data.serverTime) + 48 * 3_600_000 ? ' (alle 48 h)' : ''}` : 'ei tulevia arvoja'}</li>
+        <li>{field.name}: {visibleCoverage(field.key) ? `viimeinen arvo ${formatTime(visibleCoverage(field.key)!)}${Date.parse(visibleCoverage(field.key)!) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}` : 'ei tulevia arvoja'}</li>
       {/each}
     </ul>
-    {#if data.points.length}
+    {#if visiblePoints.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users need to scroll the wide table -->
       <div class="table-scroll" role="region" aria-label="Sääennusteen tuntitaulukko" tabindex="0">
         <table>
           <caption>Sääennuste tunneittain · aika Suomessa</caption>
           <thead><tr><th scope="col">Aika</th>{#each fields as field}<th scope="col">{field.name} ({field.unit})</th>{/each}</tr></thead>
           <tbody>
-            {#each data.points as point}
+            {#each visiblePoints as point}
               <tr><th scope="row">{formatTime(point.time)}</th>
                 {#each fields as field}
                   <td>{valueText(point[field.key])}{#if field.key === 'windDirection' && point.windDirection === 180}{' etelästä'}{/if}</td>

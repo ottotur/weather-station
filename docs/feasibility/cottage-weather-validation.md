@@ -10,10 +10,10 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
 | --- | --- |
 | `python3 docs/feasibility/evidence/weather-wind/verify.py` | Läpi; alkuperäisten näytteiden SHA-256 ja sisältö |
 | `go test ./...` | Läpi |
-| `go test -race ./internal/weather ./internal/cache ./internal/fmi` | Läpi |
+| `go test -race ./internal/weather ./internal/cache ./internal/fmi ./internal/httpapi` | Läpi |
 | `npm run check` hakemistossa `web` | Läpi, ei varoituksia |
 | `npm run build` hakemistossa `web` | Läpi |
-| `npm test` hakemistossa `web` | 18/18 läpi, mukaan lukien offline-ketjutesti |
+| `npm test` hakemistossa `web` | 19/19 läpi, mukaan lukien offline-ketjutesti |
 | `openspec validate test-cottage-weather-forecast --strict` | Läpi |
 
 ## Spesifikaation skenaariot
@@ -33,6 +33,23 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
 | Tyhjä käynnistys | `TestCottageWeatherAPIEmpty` ja selaintesti `tyhjä ennuste` |
 | Kesäaikasiirtymä | Mobiilikokoinen selaintesti erottaa UTC+3- ja UTC+2-ajat |
 | Palvelinyhteyden katkos | Sääennusteen selaintesti säilyttää edellisen vastauksen ja varoittaa, ettei tuoreutta voi varmistaa |
+
+## Katselmoinnin jälkeiset tarkennukset
+
+- Yhteyskatkossa selain poistaa menneet rivit ja päivittää kenttäkohtaisen
+  kattavuuden viimeisen palvelinaikaleiman ja kuluneen ajan perusteella.
+- Lähteen ja välimuistin koordinaatit tarkistetaan samalla EPSG:4326:n
+  kelvollisuus- ja alle metrin etäisyystarkistuksella.
+- Ajastin ylläpitää kiinteää tunnin rytmiä ja ohittaa keskeneräisen haun
+  aikana osuvat vuorot. Vastaus tarkistetaan uudelleen hakuajan kuluttua
+  ennen tallennusta: mennyt ennuste ei korvaa aiempaa.
+- Testipiste välitetään käynnistyksestä kyselyyn, parseriin, välimuistiin ja
+  rajapintaan `weather.Location`-arvona. Nykyinen oletus ei muuttunut.
+  Konfiguraatiotiedostoa tai aallonkorkeuden mittauspistettä ei vielä
+  toteutettu; myöhempi muutos voi tuoda kohdetiedot samaan liitoskohtaan.
+- Näille lisättiin koordinaatti-, hidas haku-, ajastus-, kohteen vaihto- ja
+  yhteyskatkotestit. Rajapinnan lisäksi testataan, ettei toisen pisteen
+  välimuistia hyväksytä nykyisen pisteen aineistoksi.
 
 Kenttäviitteiden ja malliajan rajatut tulkinnat eivät ole yleinen
 XSD-validointi tai vahvistus kaikista FMI:n käyttämistä muodoista.

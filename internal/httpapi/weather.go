@@ -9,8 +9,9 @@ import (
 )
 
 type CottageWeatherAPI struct {
-	Service *weather.Service
-	Now     func() time.Time
+	Service   *weather.Service
+	Now       func() time.Time
+	Requested *weather.Location
 }
 
 type weatherCoverage struct {
@@ -62,6 +63,10 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	now := a.Now().UTC()
 	snapshot := a.Service.Snapshot()
 	points, coverage := weatherPoints(snapshot.Forecast, now)
+	requested := weather.DefaultCottageLocation()
+	if a.Requested != nil {
+		requested = *a.Requested
+	}
 	var metadata *struct {
 		Returned     weather.Location `json:"returned"`
 		AnalysisTime time.Time        `json:"analysisTime"`
@@ -90,7 +95,7 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Source        map[string]string `json:"source"`
 	}{
 		SchemaVersion: 1, ServerTime: now,
-		Requested: weather.Location{Latitude: 60.434318, Longitude: 26.687825},
+		Requested: requested,
 		Units:     weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
 		Status:    snapshot.Status(now), FetchError: snapshot.FetchError(now), Attempt: snapshot.Attempt,
 		Metadata: metadata, Coverage: coverage, Points: points,

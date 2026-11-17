@@ -56,7 +56,7 @@ func TestCottageWeatherSample(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(f.Points) != 49 || f.Returned.Latitude != 60.43432 || f.Returned.Longitude != 26.68783 ||
-		f.Requested.Latitude != cottageLatitude || f.Requested.Longitude != cottageLongitude {
+		f.Requested != weather.DefaultCottageLocation() {
 		t.Fatalf("unexpected forecast: %+v", f)
 	}
 	if f.AnalysisTime.Format(time.RFC3339) != "2026-11-17T12:00:00Z" ||
@@ -174,13 +174,40 @@ func TestCottageWeatherMetadataQueryOrder(t *testing.T) {
 	}
 }
 
+func TestCottageWeatherRejectsWrappedCoordinates(t *testing.T) {
+	s := strings.ReplaceAll(cottageSample(t), "60.43432 26.68783", "420.43432 26.68783")
+	_, err := ParseCottageWeather([]byte(s), time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC))
+	if err == nil {
+		t.Fatal("out-of-range latitude accepted")
+	}
+}
+
+func TestCottageForecastUsesSuppliedLocation(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)
+	location := weather.Location{Latitude: 61.25, Longitude: 27.5}
+	sample := strings.ReplaceAll(cottageSample(t), "60.43432 26.68783", "61.25 27.5")
+	c := NewClient("https://example.invalid/wfs")
+	c.CottageLocation = location
+	c.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if got := r.URL.Query().Get("latlon"); got != location.Key() {
+			t.Errorf("unexpected location %q", got)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(sample))}, nil
+	})
+	f, err := c.CottageForecast(context.Background(), now)
+	if err != nil || f.Requested != location || f.Returned != location {
+		t.Fatalf("forecast location: %+v, %v", f, err)
+	}
+}
+
 func TestCottageDistanceLimit(t *testing.T) {
 	// An angular latitude displacement is converted using the same Earth radius.
 	delta := 180 / (math.Pi * 6371008.8)
-	if distance(cottageLatitude+0.999*delta, cottageLongitude) >= 1 {
+	location := weather.DefaultCottageLocation()
+	if !(weather.Location{Latitude: location.Latitude + 0.999*delta, Longitude: location.Longitude}).WithinMetre(location) {
 		t.Fatal("distance below one metre rejected")
 	}
-	if distance(cottageLatitude+1.001*delta, cottageLongitude) < 1 {
+	if (weather.Location{Latitude: location.Latitude + 1.001*delta, Longitude: location.Longitude}).WithinMetre(location) {
 		t.Fatal("distance above one metre accepted")
 	}
 }
