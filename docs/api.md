@@ -1,4 +1,6 @@
-# Paikallinen vedenkorkeusrajapinta
+# Paikalliset rajapinnat
+
+## Haminan vedenkorkeus
 
 `GET /api/water-level/hamina` vastaa JSON-tilakuvalla myös silloin, kun aineistoa
 ei ole. Vastauksen `Cache-Control` on `no-store`. Selain ei hae FMI:ltä.
@@ -47,3 +49,49 @@ yksikkö on ristiriitainen tai tuntematon; aiempi tarkistettu aineisto säilyy.
 `summary` on `null`, jos vertailua ei voida tehdä; syy on
 `summaryReason`-kentässä. Muuten `rise` ja `fall` sisältävät `changeCm` ja
 `at` (nollamuutoksella `at: null`), ja `hasGaps` varoittaa sisäisistä aukoista.
+
+## Testimökin sääennuste
+
+`GET /api/weather/cottage` palauttaa erillisen JSON-tilakuvan ja
+`Cache-Control: no-store`. Selain ei hae FMI:ltä. Piste
+`requested.latitude=60.434318`, `requested.longitude=26.687825` on testipiste,
+ei lopulliseksi hyväksytty mökkipaikka.
+
+Juurikentät ovat `schemaVersion`, `serverTime`, `requested`, `units`, `status`,
+`fetchError`, `attempt`, `metadata`, `coverage`, `points` ja `source`.
+Yksiköt ovat `temperature: degC`, `windSpeed: m/s`, `windGust: m/s` ja
+`windDirection: deg`. Suunta kertoo mistä tuuli tulee; 0° ei ole varmennettu
+tyynikoodi. Aikaleimat ovat UTC:ssa.
+
+`metadata` on `null`, ellei ennustetta ole. Muuten `returned` sisältää
+palautetun pisteen, `analysisTime` malliajon viiteajan, `resultTime` lähteen
+tulosajan ja `fetchedAt` onnistuneen haun ajan. Niitä ei pidä sekoittaa
+keskenään tai väittää julkaisuaikatauluksi.
+
+`status` on `missing`, `fresh`, `stale` tai `invalid` (tulevaisuuden
+malliaika). Täsmälleen 12 tunnin ikäinen ajo on vielä tuore. `fetchError`
+on erillinen: viimeisin epäonnistuminen näkyy heti ja vähintään kahden tunnin
+kuluttua viimeisestä onnistumisesta tai, jos onnistumista ei ole,
+käynnistyksestä. `attempt` kertoo viimeisimmän yrityksen ajan, `pending`-,
+`success`- tai `error`-tuloksen sekä mahdollisen `source_error`-,
+`cache_error`- tai `cache_durability_uncertain`-koodin. Viimeinen tarkoittaa,
+että korvattu tiedosto voi näkyä levyllä vaikka vanha ennuste säilyi muistissa.
+
+`points` sisältää ajat `serverTime ≤ time ≤ serverTime + 48 h`, myös puuttuvat
+kentät `null`-arvoina. Lähdeaikojen välisiin kokonaisiin tunteihin lisätään
+null-rivejä aukkojen näyttämiseksi: ne eivät ole lähteen palauttamia arvoja.
+`coverage` kertoo kullekin kentälle viimeisen **näytettävän** äärellisen arvon
+ajan tai `null`. Ajan kuluminen voi lyhentää kattavuutta ilman uutta hakua.
+
+Esimerkki tyhjän käynnistyksen olennaisista kentistä:
+
+```json
+{
+  "status": "missing",
+  "fetchError": false,
+  "attempt": {"lastAttemptAt": null, "result": "pending", "errorCode": null},
+  "metadata": null,
+  "coverage": {"temperature": null, "windSpeed": null, "windGust": null, "windDirection": null},
+  "points": []
+}
+```
