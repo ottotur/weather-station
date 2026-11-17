@@ -21,6 +21,7 @@ test('säätaulukko, suunta, kattavuus ja kesäaikasiirtymä mobiilissa', async 
   await page.route('**/api/weather/cottage', route => route.fulfill({ json: forecast }));
   await page.goto('/');
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Testimökin sää- ja tuuliennuste' }) });
+  await expect(section.getByText('Testipiste 60.434318, 26.687825 · säämallin ennuste')).toBeVisible();
   await expect(section.getByText('180 etelästä')).toBeVisible();
   await expect(section.getByText('Puuttuu', { exact: true })).toBeVisible();
   await expect(section.getByText(/Puuska: viimeinen arvo.*alle 48 h/)).toBeVisible();

@@ -57,7 +57,7 @@
 
 <section aria-labelledby="cottage-weather-title">
   <h2 id="cottage-weather-title">Testimökin sää- ja tuuliennuste</h2>
-  <p>Testipiste 60.434318, 26.687825 · ennuste, ei havainto</p>
+  <p>Testipiste 60.434318, 26.687825 · säämallin ennuste</p>
   {#if loading}<p role="status">Ladataan sääennustetta…</p>{/if}
   {#if disconnected}<p role="status">Sääennusteen yhteys paikalliseen palvelimeen katkesi. Viimeksi saadun tiedon tuoreutta ei voi varmistaa.</p>{/if}
   {#if data}
