@@ -30,6 +30,32 @@ type Snapshot struct {
 	Started  time.Time
 }
 
+// Status evaluates source age independently from the most recent fetch.
+func (s Snapshot) Status(now time.Time) string {
+	if s.Forecast == nil {
+		return "missing"
+	}
+	if s.Forecast.AnalysisTime.After(now) {
+		return "invalid"
+	}
+	if now.Sub(s.Forecast.AnalysisTime) > 12*time.Hour {
+		return "stale"
+	}
+	return "fresh"
+}
+
+// FetchError distinguishes source availability from model freshness.
+func (s Snapshot) FetchError(now time.Time) bool {
+	if s.Attempt.Result == "error" {
+		return true
+	}
+	reference := s.Started
+	if s.Forecast != nil {
+		reference = s.Forecast.FetchedAt
+	}
+	return now.Sub(reference) >= 2*time.Hour
+}
+
 type Service struct {
 	mu        sync.RWMutex
 	refreshMu sync.Mutex

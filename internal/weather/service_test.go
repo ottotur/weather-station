@@ -119,3 +119,35 @@ func TestScheduleImmediateAndHourly(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestStatusAndFetchErrorBoundaries(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
+	s := Snapshot{Started: now, Attempt: Attempt{Result: "pending"}}
+	if s.Status(now) != "missing" || s.FetchError(now.Add(2*time.Hour-time.Nanosecond)) || !s.FetchError(now.Add(2*time.Hour)) {
+		t.Fatal("empty startup boundaries")
+	}
+	s.Forecast = &Forecast{AnalysisTime: now.Add(-12 * time.Hour), FetchedAt: now}
+	s.Attempt.Result = "success"
+	if s.Status(now) != "fresh" || s.Status(now.Add(time.Nanosecond)) != "stale" {
+		t.Fatal("model freshness boundary")
+	}
+	if s.FetchError(now.Add(2*time.Hour-time.Nanosecond)) || !s.FetchError(now.Add(2*time.Hour)) {
+		t.Fatal("fetch error boundary")
+	}
+	s.Forecast.FetchedAt = now.Add(time.Hour)
+	if s.Status(now.Add(time.Hour)) != "stale" || s.FetchError(now.Add(time.Hour)) {
+		t.Fatal("refetch must not refresh old model")
+	}
+	s.Forecast.AnalysisTime = now.Add(time.Second)
+	if s.Status(now) != "invalid" {
+		t.Fatal("future model must not be fresh")
+	}
+	s.Attempt.Result = "error"
+	if !s.FetchError(now) {
+		t.Fatal("failure should be immediate")
+	}
+	s.Attempt.Result = "success"
+	if s.FetchError(now) {
+		t.Fatal("successful retry should recover")
+	}
+}

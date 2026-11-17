@@ -10,7 +10,7 @@
 ## 2. Palvelu ja rajapinta
 
 - [x] 2.1 Toteuta erillinen ajastus ja säävälimuisti; testaa välitön ensihaku, 60 minuutin rytmi, päällekkäisyyden esto, hakuvirhe, atomisen tallennuksen häiriöt ja uudelleenkäynnistys sekä vedenkorkeuden riippumattomuus.
-- [ ] 2.2 Toteuta lähdeaikojen, 12 tunnin tuoreusrajan ja kahden tunnin hakuhäiriörajan laskenta; testaa tarkat rajat, sama uudelleenhaettu ajo, tulevaisuuden malliaika, tyhjä käynnistys ja toipuminen.
+- [x] 2.2 Toteuta lähdeaikojen, 12 tunnin tuoreusrajan ja kahden tunnin hakuhäiriörajan laskenta; testaa tarkat rajat, sama uudelleenhaettu ajo, tulevaisuuden malliaika, tyhjä käynnistys ja toipuminen.
 - [ ] 2.3 Lisää itsenäinen JSON-rajapinta; testaa null-arvot, kenttäkohtaiset viimeiset ajat, sisäiset aukot, rajat nykyhetki ja +48 h, ajan kuluminen ja kokonaan tyhjä ennuste sekä aiemman Haminan rajapinnan regressio.
 - [ ] 2.4 Dokumentoi rajapinnan kentät, yksiköt, lähdeajat, virhetilat ja kattavuus `docs/api.md`:ssä; tarkista esimerkit rajapintatestejä vasten.
 
