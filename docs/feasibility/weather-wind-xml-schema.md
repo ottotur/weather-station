@@ -147,6 +147,8 @@ Jos `gml:pos` tai `gmlcov:positions` ilmoittaa erikseen `srsName`- tai
 `srsDimension`-attribuutin, sen on vastattava kyseisen ylemmän piste- tai
 paikka–aika-rakenteen hyväksyttyä arvoa; tyhjä tai ristiriitainen ilmoitus
 hylätään. Näytteessä näitä attribuutteja ei ole koordinaattielementeissä.
+Säävastauksessa saman elementin toistetut XML-attribuutit hylätään myös, jos
+niiden arvot ovat samat tai sama nimiavaruus on ilmaistu eri etuliitteillä.
 Metrisen etäisyyslaskennan tarkka algoritmi dokumentoidaan toteutuksessa;
 ei oleteta koordinaattieroja metreiksi suoraan. Ei vaihdeta pistettä.
 

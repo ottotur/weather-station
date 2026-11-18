@@ -1,6 +1,7 @@
 package fmi
 
 import (
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/url"
@@ -219,10 +220,17 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	if err != nil || len(members[0].Children) != 1 {
 		return nil, errors.New("invalid forecast member")
 	}
-	// Reject ambiguous ids globally, including ids on objects of unexpected types.
+	// Reject duplicate attributes and ambiguous ids throughout the weather response.
 	ids := make(map[string]bool)
-	var checkIDs func(*element) error
-	checkIDs = func(e *element) error {
+	var checkStructure func(*element) error
+	checkStructure = func(e *element) error {
+		attributes := make(map[xml.Name]bool, len(e.Attrs))
+		for _, attr := range e.Attrs {
+			if attributes[attr.Name] {
+				return fmt.Errorf("duplicate attribute %s on %s", attr.Name.Local, e.Name.Local)
+			}
+			attributes[attr.Name] = true
+		}
 		if id, ok := e.attribute(gml, "id"); ok {
 			if id == "" || ids[id] {
 				return errors.New("duplicate or empty gml id")
@@ -230,13 +238,13 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 			ids[id] = true
 		}
 		for _, c := range e.Children {
-			if err := checkIDs(c); err != nil {
+			if err := checkStructure(c); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := checkIDs(root); err != nil {
+	if err := checkStructure(root); err != nil {
 		return nil, err
 	}
 	for _, kind := range []string{"TimeInstant", "TimePeriod"} {

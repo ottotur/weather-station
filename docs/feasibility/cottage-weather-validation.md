@@ -62,6 +62,9 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
   arvot tarkistetaan ylempää rakennetta vasten. Synteettiset testit kattavat
   ristiriitaiset ja vastaavat arvot sekä aiemman ennusteen säilymisen;
   syntetisoidut attribuutit eivät ole väite FMI:n käyttämästä esityksestä.
+- Säävastauksen toistetut XML-attribuutit hylätään. Synteettiset testit
+  kattavat koordinaattien ja ylempien piste-elementtien toistot,
+  nimiavaruusetuliitteiden vaihtumisen ja aiemman ennusteen säilymisen.
 
 Kenttäviitteiden ja malliajan rajatut tulkinnat eivät ole yleinen
 XSD-validointi tai vahvistus kaikista FMI:n käyttämistä muodoista.
