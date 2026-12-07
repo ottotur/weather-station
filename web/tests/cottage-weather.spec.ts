@@ -128,6 +128,27 @@ test('yhteyskatkossa menneet ennusteet poistuvat ja kattavuus päivittyy', async
   await expect(section.getByText(/tuoreutta ei voi varmistaa/)).toBeVisible();
   await expect(section.locator('tbody tr')).toHaveCount(0);
   await expect(section.getByText('Puuska: ei tulevia arvoja')).toBeVisible();
+  await expect(section.getByText('Säätila: ei tulevia arvoja')).toBeVisible();
+});
+
+test('säätilan ja muiden kenttien kattavuus käyttää samaa 48 tunnin rajaa', async ({ page }) => {
+  const initial = new Date(forecast.serverTime);
+  const end = new Date(initial.getTime() + 48 * 3_600_000 + 30_000).toISOString();
+  await page.clock.install({ time: initial });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+    ...forecast, coverage: { ...forecast.coverage, temperature: end, weatherSymbol: end }
+  } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const temperature = section.locator('li').filter({ hasText: 'Lämpötila:' });
+  const condition = section.locator('li').filter({ hasText: 'Säätila:' });
+  await expect(temperature).toContainText('viimeinen arvo');
+  await expect(condition).toContainText('viimeinen arvo');
+  await expect(temperature).not.toContainText('alle 48 h');
+  await expect(condition).not.toContainText('alle 48 h');
+  await page.clock.fastForward('00:31');
+  await expect(temperature).toContainText('alle 48 h');
+  await expect(condition).toContainText('alle 48 h');
 });
 
 test('tuoreusraja ylittyy ennen seuraavaa palvelinpäivitystä', async ({ page }) => {

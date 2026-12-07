@@ -40,9 +40,10 @@
     return data.status;
   });
   let fetchError = $derived.by(() => data !== null && (data.fetchError || currentTime >= Date.parse(data.fetchErrorAt)));
-  const visibleCoverage = (field: Field | 'weatherSymbol') => {
+  const coverageText = (field: Field | 'weatherSymbol') => {
     const value = data?.coverage[field] ?? null;
-    return value && Date.parse(value) >= currentTime ? value : null;
+    if (!value || !(Date.parse(value) >= currentTime)) return 'ei tulevia arvoja';
+    return `viimeinen arvo ${formatTime(value)}${Date.parse(value) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}`;
   };
   const updateTime = () => {
     if (data) currentTime = Date.parse(data.serverTime) + Math.max(0, performance.now() - receivedAt);
@@ -92,9 +93,9 @@
     <p>Kattavuus voi olla alle 48 tuntia; puuttuvia arvoja tai tunteja ei arvioida.</p>
     <ul>
       {#each fields as field}
-        <li>{field.name}: {visibleCoverage(field.key) ? `viimeinen arvo ${formatTime(visibleCoverage(field.key)!)}${Date.parse(visibleCoverage(field.key)!) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}` : 'ei tulevia arvoja'}</li>
+        <li>{field.name}: {coverageText(field.key)}</li>
       {/each}
-      <li>Säätila: {visibleCoverage('weatherSymbol') ? `viimeinen arvo ${formatTime(visibleCoverage('weatherSymbol')!)}${Date.parse(visibleCoverage('weatherSymbol')!) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}` : 'ei tulevia arvoja'}</li>
+      <li>Säätila: {coverageText('weatherSymbol')}</li>
     </ul>
     {#if visiblePoints.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users need to scroll the wide table -->
