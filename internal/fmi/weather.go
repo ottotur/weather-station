@@ -502,6 +502,11 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 				point.WindGust = value
 			case "WindDirection":
 				point.WindDirection = value
+			case "WeatherSymbol3":
+				if value != nil {
+					symbol := int(*value)
+					point.WeatherSymbol = &symbol
+				}
 			}
 		}
 		if !t.Before(now) && !t.After(now.Add(48*time.Hour)) && (point.Temperature != nil || point.WindSpeed != nil || point.WindGust != nil || point.WindDirection != nil) {

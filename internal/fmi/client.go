@@ -66,7 +66,7 @@ func (c *Client) CottageWeather(ctx context.Context, now time.Time) ([]byte, err
 	q.Set("request", "GetFeature")
 	q.Set("storedquery_id", "fmi::forecast::harmonie::surface::point::multipointcoverage")
 	q.Set("latlon", c.CottageLocation.Key())
-	q.Set("parameters", "Temperature,WindSpeedMS,WindGust,WindDirection")
+	q.Set("parameters", "Temperature,WindSpeedMS,WindGust,WindDirection,WeatherSymbol3")
 	q.Set("timestep", "60")
 	q.Set("starttime", start.Format(time.RFC3339))
 	q.Set("endtime", start.Add(48*time.Hour).Format(time.RFC3339))

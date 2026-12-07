@@ -48,6 +48,7 @@ type Point struct {
 	WindSpeed     *float64  `json:"windSpeed"`
 	WindGust      *float64  `json:"windGust"`
 	WindDirection *float64  `json:"windDirection"`
+	WeatherSymbol *int      `json:"weatherSymbol"`
 }
 
 type Units struct {
@@ -79,8 +80,14 @@ func ValidValue(field Field, value float64) bool {
 		return false
 	}
 	switch field {
-	case Temperature, WeatherSymbol, Precipitation:
+	case Temperature, Precipitation:
 		return true
+	case WeatherSymbol:
+		switch value {
+		case 1, 2, 3, 21, 22, 23, 31, 32, 33, 41, 42, 43, 51, 52, 53, 61, 62, 63, 64, 71, 72, 73, 81, 82, 83, 91, 92:
+			return true
+		}
+		return false
 	case WindSpeed, WindGust:
 		return value >= 0
 	case WindDirection:

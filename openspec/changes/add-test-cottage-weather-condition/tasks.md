@@ -2,8 +2,8 @@
 
 ## 1. FMI-haku, säävälimuisti ja rajapinta
 
-- [ ] 1.1 Lisää `WeatherSymbol3` nykyiseen HARMONIE-pyyntöön ja normalisoi dokumentoidut koodit. Testaa täsmällinen pyyntö, kentän luenta nimellä, lähdenäytteen koodit `3`, `31` ja `32`, puuttuva sarake, tuntematon koodi ja ei-kokonaisluku sekä virheellinen kenttäviite ja pelkkiä symboleja sisältävän ennusteen hylkäys.
-- [ ] 1.2 Säilytä sääsymboli sääpalvelun ja v1-välimuistin kautta. Testaa symbolin palautuminen uudelleenkäynnistyksessä, vanhan symbolittoman tallenteen luku alkuperäisine aikoineen ja kelvollisen tallenteen säilyminen hakuvirheessä.
+- [x] 1.1 Lisää `WeatherSymbol3` nykyiseen HARMONIE-pyyntöön ja normalisoi dokumentoidut koodit. Testaa täsmällinen pyyntö, kentän luenta nimellä, lähdenäytteen koodit `3`, `31` ja `32`, puuttuva sarake, tuntematon koodi ja ei-kokonaisluku sekä virheellinen kenttäviite ja pelkkiä symboleja sisältävän ennusteen hylkäys.
+- [x] 1.2 Säilytä sääsymboli sääpalvelun ja v1-välimuistin kautta. Testaa symbolin palautuminen uudelleenkäynnistyksessä, vanhan symbolittoman tallenteen luku alkuperäisine aikoineen ja kelvollisen tallenteen säilyminen hakuvirheessä.
 - [ ] 1.3 Lisää koodi, `index`-yksikkö ja säätilan oma kattavuus säärajapintaan. Testaa tunnettu koodi, `null`, symbolin muita kenttiä lyhyempi kattavuus ja voimassaoloikkunasta poistuva arvo. Päivitä `docs/api.md` ja vertaa esimerkkiä testivastaukseen.
 
 ## 2. Nykyinen tuntinäkymä

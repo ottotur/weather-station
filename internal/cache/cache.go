@@ -192,6 +192,9 @@ func validCottageWeather(f *weather.Forecast, requested weather.Location) error 
 			return errors.New("invalid cached forecast time")
 		}
 		previous = p.Time
+		if p.WeatherSymbol != nil && !weather.ValidValue(weather.WeatherSymbol, float64(*p.WeatherSymbol)) {
+			return errors.New("invalid cached weather symbol")
+		}
 		for _, item := range []struct {
 			field weather.Field
 			value *float64
