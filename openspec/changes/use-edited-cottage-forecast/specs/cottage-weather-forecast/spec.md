@@ -34,7 +34,7 @@ Palvelimen SHALL aloittaa kummankin lähteen haku käynnistyessä ja sen jälkee
 - **THEN** selainpyynnöt eivät aloita FMI-hakuja eikä samalle lähteelle synny päällekkäistä hakua. Toisen lähteen päivitys ei odota hidasta hakua.
 
 ### Requirement: Suureiden merkitys
-Ennusteen SHALL esittää lämpötila °C, keskituuli ja puuska m/s sekä tuulen tulosuunta asteina. Arvot SHALL esittää ennusteina. HARMONIEn `WindGust` tarkoittaa tunnin suurinta kolmen sekunnin keskituulta. Editedin `HourlyMaximumGust` SHALL esittää tunnin suurimpana puuskana ilman oletusta samasta keskiarvotusjaksosta.
+Ennusteen SHALL esittää lämpötila °C, keskituuli ja puuska m/s sekä tuulen tulosuunta asteina. Molemmissa lähteissä tuulen nopeus ja tulosuunta ovat tunnin keskiarvoja. Arvot SHALL esittää ennusteina. HARMONIEn `WindGust` tarkoittaa tunnin suurinta kolmen sekunnin keskituulta. Editedin `HourlyMaximumGust` SHALL esittää tunnin suurimpana puuskana ilman oletusta samasta keskiarvotusjaksosta.
 
 #### Scenario: Tulosuunta
 - **WHEN** lähteen kelvollinen tuulensuunta on 180 astetta
@@ -82,7 +82,7 @@ Järjestelmän SHALL säilyttää kummankin lähteen viimeinen tarkistettu ennus
 
 #### Scenario: Vanha säävälimuisti
 - **WHEN** palvelin käynnistyy päivityksen jälkeen ja käytössä on aiemman version kelvollinen HARMONIE-välimuisti samalle pisteelle
-- **THEN** sen tuulitiedot ovat heti käytettävissä HARMONIEn tietoina; sen arvoja ei näytetä Editedin arvoina.
+- **THEN** sen tuulitiedot ovat heti käytettävissä HARMONIEn tietoina alkuperäisine lähdeaikoineen. Lämpötila ja sääsymboli ovat puuttuvia, kunnes Editedistä saadaan vastaavat arvot.
 
 ### Requirement: Paikallinen tilarajapinta
 `GET /api/weather/cottage` SHALL tarjota versioidun JSON-vastauksen myös puuttuvassa ja osittaisessa tilassa. Vastaus SHALL sisältää palvelinajan ja testipisteen sekä kummallekin lähteelle kentät, yksiköt, lähdeajat, tuoreuden, kenttäkohtaisen kattavuuden ja hakutilan. Puuttuvat arvot SHALL esittää null-arvoina.
@@ -96,7 +96,7 @@ Järjestelmän SHALL säilyttää kummankin lähteen viimeinen tarkistettu ennus
 - **THEN** paikallinen rajapinta tarjoaa onnistuneen lähteen tiedot ja epäonnistuneen lähteen tilan samassa vastauksessa.
 
 ### Requirement: Ymmärrettävä näkymä ja lähdemerkintä
-Näkymän SHALL esittää tuntikohtaiset arvot, puutteet, tuoreus ja hakuhäiriö lähteittäin luettavasti myös mobiilikoossa. Aikojen SHALL käyttää Europe/Helsinki-aikavyöhykettä ja erottaa tarvittaessa UTC-siirtymä. Näkymän SHALL nimetä FMI:n Edited-ennuste ja HARMONIE (MEPS) -pistesääennuste sekä mainita Ilmatieteen laitoksen avoin data ja CC BY 4.0.
+Näkymän SHALL esittää tuntikohtaiset arvot, puutteet, nimetty ennusteen viiteaika, tuoreus ja hakuhäiriö lähteittäin luettavasti myös mobiilikoossa. Aikojen SHALL käyttää Europe/Helsinki-aikavyöhykettä ja erottaa tarvittaessa UTC-siirtymä. Näkymän SHALL nimetä FMI:n Edited-ennuste ja HARMONIE (MEPS) -pistesääennuste sekä mainita Ilmatieteen laitoksen avoin data ja CC BY 4.0.
 
 #### Scenario: Kesäaikasiirtymä
 - **WHEN** kaksi eri ennusteaikaa esitetään samalla paikallisella kellonajalla kesäajan päättyessä
@@ -105,3 +105,30 @@ Näkymän SHALL esittää tuntikohtaiset arvot, puutteet, tuoreus ja hakuhäiri�
 #### Scenario: Palvelinyhteys katkeaa
 - **WHEN** selain ei saa paikallista rajapintaa mutta vanha vastaus on näkyvissä
 - **THEN** näkymä ilmoittaa yhteyden katkeamisesta ja siitä ettei tietojen tuoreutta voi varmistaa.
+
+#### Scenario: Lähteiden viiteajat vertailussa
+- **WHEN** Molemmat-tila on käytössä ja FMI-haut on tehty samanaikaisesti mutta ennusteiden viiteajat eroavat
+- **THEN** näkymä näyttää molemmat viiteajat omilla lähdenimillään Suomen ajassa; hakuaikaa tai tulosaikaa ei esitetä viiteaikana.
+
+#### Scenario: Lähteen viiteaika puuttuu
+- **WHEN** Molemmat-tila on käytössä ja toisella lähteellä ei ole ennustetta
+- **THEN** puuttuvan lähteen viiteaika merkitään puuttuvaksi ja toimivan lähteen viiteaika näytetään.
+
+### Requirement: Säätilan kattavuus ja yhteensopivuus
+Säärajapinnan SHALL palauttaa Editedin tunnettu säätilakoodi tai `null` ja sen oma viimeinen näytettävä voimassaoloaika tai `null`. Näkymän SHALL näyttää säätilan kattavuus erikseen. Sääsymbolin saatavuus ei SHALL muuttaa muiden kenttien julkaisu- tai tuoreusehtoja eikä vedenkorkeuden tilaa.
+
+#### Scenario: Säätila kattaa lyhyemmän jakson
+- **WHEN** viimeinen tunnettu säätilakoodi on aikaisempi kuin viimeinen kelvollinen lämpötila
+- **THEN** säätilalle näytetään oma viimeinen aika, ja myös myöhemmät lämpötila-arvot näkyvät.
+
+#### Scenario: Lisäkenttä puuttuu
+- **WHEN** muuten kelvollisessa Edited-vastauksessa ei ole `WeatherSymbol3`-kenttää
+- **THEN** vastaus hyväksytään, kelvolliset lämpötila- ja tuuliarvot julkaistaan alkuperäisine aikoineen ja säätila näkyy puuttuvana.
+
+#### Scenario: Ainoastaan sääsymbolit ovat saatavilla
+- **WHEN** Edited-vastauksessa on tulevia sääsymboleita mutta ei yhtään kelvollista tulevaa lämpötila- tai tuuliarvoa
+- **THEN** Edited-haku ilmoitetaan epäonnistuneeksi ja viimeinen kelvollinen Edited-ennuste säilyy.
+
+#### Scenario: Säähaun virhe
+- **WHEN** uusi Edited-vastaus on rakenteeltaan virheellinen tai sääsymbolin kenttäviite on ristiriitainen
+- **THEN** Editedin hakuhäiriö näytetään, viimeinen kelvollinen Edited-ennuste säilyy omalla tuoreustilallaan ja HARMONIEn sekä vedenkorkeuden tarjoaminen jatkuu riippumatta virheestä.
