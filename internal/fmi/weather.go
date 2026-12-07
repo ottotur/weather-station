@@ -20,6 +20,7 @@ const (
 	weatherCRS     = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4326&time=unixtime"
 	pointCRS       = "http://www.opengis.net/def/crs/EPSG/0/4326"
 	weatherProcess = "http://xml.fmi.fi/inspire/process/harmonie_scandinavia_surface"
+	editedProcess  = "http://xml.fmi.fi/inspire/process/pal_skandinavia"
 )
 
 // child requires exactly one direct child, not just a matching descendant.
@@ -147,7 +148,7 @@ func metadataField(field *element) (string, error) {
 		}
 	}
 	switch name {
-	case "Temperature", "WindSpeedMS", "WindGust", "WindDirection", "WeatherSymbol3", "Precipitation1h":
+	case "Temperature", "WindSpeedMS", "WindGust", "HourlyMaximumGust", "WindDirection", "WeatherSymbol3", "Precipitation1h":
 	default:
 		return "", errors.New("unknown field")
 	}
@@ -205,6 +206,16 @@ func ParseCottageWeather(data []byte, now time.Time) (*weather.Forecast, error) 
 }
 
 func parseCottageWeather(data []byte, now time.Time, requested weather.Location) (*weather.Forecast, error) {
+	return parseWeatherSource(data, now, requested, "")
+}
+
+func parseWeatherSource(data []byte, now time.Time, requested weather.Location, source string) (*weather.Forecast, error) {
+	process, pointReference, domainReference := weatherProcess, pointCRS, weatherCRS
+	if source == "edited" {
+		process = editedProcess
+		pointReference = "http://www.opengis.net/def/crs/EPSG/0/4258"
+		domainReference = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4258&time=unixtime"
+	}
 	if !requested.Valid() {
 		return nil, errors.New("invalid requested point")
 	}
@@ -301,7 +312,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 		return nil, err
 	}
 	procedure, err := child(series, om, "procedure")
-	if err != nil || procedure.attr(xlink, "href") != weatherProcess {
+	if err != nil || procedure.attr(xlink, "href") != process {
 		return nil, errors.New("unexpected forecast procedure")
 	}
 	params := series.all(om, "NamedValue")
@@ -309,7 +320,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 		return nil, errors.New("ambiguous analysis parameter")
 	}
 	name, err := child(params[0], om, "name")
-	if err != nil || name.attr(xlink, "href") != weatherProcess {
+	if err != nil || name.attr(xlink, "href") != process {
 		return nil, errors.New("unknown analysis parameter")
 	}
 	value, err := child(params[0], om, "value")
@@ -347,7 +358,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 		return nil, err
 	}
 	shape, err := inlineChild(membersProperty, gml, "Point")
-	if err != nil || shape.attr("", "srsName") != pointCRS || shape.attr("", "srsDimension") != "2" {
+	if err != nil || shape.attr("", "srsName") != pointReference || shape.attr("", "srsDimension") != "2" {
 		return nil, errors.New("invalid representative point")
 	}
 	if err := weatherChildren(shape, xmlPath{gml, "pos"}); err != nil {
@@ -364,7 +375,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	if _, present := pos.attribute(xlink, "href"); present {
 		return nil, errors.New("invalid position reference")
 	}
-	if err := coordinateReference(pos, pointCRS, "2"); err != nil {
+	if err := coordinateReference(pos, pointReference, "2"); err != nil {
 		return nil, err
 	}
 	lat, lon, err := coordinates(pos.Text)
@@ -387,7 +398,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 		return nil, err
 	}
 	domain, err := inlineChild(domainProperty, gmlcov, "SimpleMultiPoint")
-	if err != nil || domain.attr("", "srsName") != weatherCRS || domain.attr("", "srsDimension") != "3" {
+	if err != nil || domain.attr("", "srsName") != domainReference || domain.attr("", "srsDimension") != "3" {
 		return nil, errors.New("invalid domain CRS")
 	}
 	positions, err := inlineChild(domain, gmlcov, "positions")
@@ -397,7 +408,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 	if _, present := positions.attribute(xlink, "href"); present {
 		return nil, errors.New("invalid positions reference")
 	}
-	if err := coordinateReference(positions, weatherCRS, "3"); err != nil {
+	if err := coordinateReference(positions, domainReference, "3"); err != nil {
 		return nil, err
 	}
 	mapping, err := child(coverage, gml, "coverageFunction")
@@ -432,10 +443,22 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 		if err != nil || seen[name] {
 			return nil, errors.New("invalid or duplicate field")
 		}
+		if source == "edited" && name != "Temperature" && name != "WeatherSymbol3" && name != "WindSpeedMS" && name != "WindDirection" && name != "HourlyMaximumGust" {
+			return nil, errors.New("unexpected edited field")
+		}
+		if source == "harmonie" && name != "WindSpeedMS" && name != "WindDirection" && name != "WindGust" {
+			return nil, errors.New("unexpected harmonie field")
+		}
 		seen[name] = true
 		fields = append(fields, name)
 	}
-	for _, name := range []string{"Temperature", "WindSpeedMS", "WindGust", "WindDirection"} {
+	required := []string{"Temperature", "WindSpeedMS", "WindGust", "WindDirection"}
+	if source == "edited" {
+		required = []string{"Temperature", "WindSpeedMS", "WindDirection", "HourlyMaximumGust"}
+	} else if source == "harmonie" {
+		required = []string{"WindSpeedMS", "WindDirection", "WindGust"}
+	}
+	for _, name := range required {
 		if !seen[name] {
 			return nil, errors.New("missing field")
 		}
@@ -498,7 +521,7 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 				point.Temperature = value
 			case "WindSpeedMS":
 				point.WindSpeed = value
-			case "WindGust":
+			case "WindGust", "HourlyMaximumGust":
 				point.WindGust = value
 			case "WindDirection":
 				point.WindDirection = value
