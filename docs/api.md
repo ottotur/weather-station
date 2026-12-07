@@ -60,7 +60,7 @@ ei lopulliseksi hyväksytty mökkipaikka.
 Juurikentät ovat `schemaVersion`, `serverTime`, `requested`, `units`, `status`,
 `fetchError`, `fetchErrorAt`, `attempt`, `metadata`, `coverage`, `points` ja `source`.
 Yksiköt ovat `temperature: degC`, `windSpeed: m/s`, `windGust: m/s` ja
-`windDirection: deg`. Suunta kertoo mistä tuuli tulee; 0° ei ole varmennettu
+`windDirection: deg` sekä `weatherSymbol: index`. Suunta kertoo mistä tuuli tulee; 0° ei ole varmennettu
 tyynikoodi. Aikaleimat ovat UTC:ssa.
 
 `metadata` on `null`, ellei ennustetta ole. Muuten `returned` sisältää
@@ -95,7 +95,7 @@ Esimerkki tyhjän käynnistyksen olennaisista kentistä:
   "fetchErrorAt": "2026-11-17T20:00:00Z",
   "attempt": {"lastAttemptAt": null, "result": "pending", "errorCode": null},
   "metadata": null,
-  "coverage": {"temperature": null, "windSpeed": null, "windGust": null, "windDirection": null},
+  "coverage": {"temperature": null, "windSpeed": null, "windGust": null, "windDirection": null, "weatherSymbol": null},
   "points": []
 }
 ```
