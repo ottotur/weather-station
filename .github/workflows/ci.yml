@@ -27,7 +27,7 @@ jobs:
       - name: Verify weather evidence
         run: python3 docs/feasibility/evidence/weather-wind/verify.py
       - name: Validate OpenSpec
-        run: npx --yes @fission-ai/openspec@2.0.0 validate --all --strict --no-interactive
+        run: npx --yes @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
       - name: Go race tests
         run: go test -race ./...
       - name: Go vet
