@@ -8,7 +8,7 @@
 
 ## 2. Nykyinen tuntinäkymä
 
-- [ ] 2.1 Lisää säätilasarake, suomenkieliset tekstit, paikalliset kuvakkeet ja kattavuus. Kirjaa kuvaston lähdeversio ja toimita lisenssi. Tarkista jokaiselle pikaohjeen koodille teksti ja kuvake. Selaintestaa tunnettu ja puuttuva säätila, paikalliset kuvat, mobiilitaulukon vieritys ja nykyisten säätilojen näkyvyys.
+- [x] 2.1 Lisää säätilasarake, suomenkieliset tekstit, paikalliset kuvakkeet ja kattavuus. Kirjaa kuvaston lähdeversio ja toimita lisenssi. Tarkista jokaiselle pikaohjeen koodille teksti ja kuvake. Selaintestaa tunnettu ja puuttuva säätila, paikalliset kuvat, mobiilitaulukon vieritys ja nykyisten säätilojen näkyvyys.
 
 ## 3. Koko ketjun tarkistus
 

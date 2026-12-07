@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { weatherSymbols } from './weatherSymbols';
 
   type Field = 'temperature' | 'windSpeed' | 'windGust' | 'windDirection';
-  type Point = { time: string } & Record<Field, number | null>;
+  type Point = { time: string; weatherSymbol: number | null } & Record<Field, number | null>;
   type Forecast = {
     serverTime: string;
     requested: { latitude: number; longitude: number };
@@ -11,7 +12,7 @@
     fetchErrorAt: string;
     attempt: { result: string; errorCode: string | null };
     metadata: { analysisTime: string; resultTime: string; fetchedAt: string } | null;
-    coverage: Record<Field, string | null>;
+    coverage: Record<Field | 'weatherSymbol', string | null>;
     points: Point[];
   };
   const fields: { key: Field; name: string; unit: string }[] = [
@@ -39,7 +40,7 @@
     return data.status;
   });
   let fetchError = $derived.by(() => data !== null && (data.fetchError || currentTime >= Date.parse(data.fetchErrorAt)));
-  const visibleCoverage = (field: Field) => {
+  const visibleCoverage = (field: Field | 'weatherSymbol') => {
     const value = data?.coverage[field] ?? null;
     return value && Date.parse(value) >= currentTime ? value : null;
   };
@@ -93,16 +94,21 @@
       {#each fields as field}
         <li>{field.name}: {visibleCoverage(field.key) ? `viimeinen arvo ${formatTime(visibleCoverage(field.key)!)}${Date.parse(visibleCoverage(field.key)!) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}` : 'ei tulevia arvoja'}</li>
       {/each}
+      <li>Säätila: {visibleCoverage('weatherSymbol') ? `viimeinen arvo ${formatTime(visibleCoverage('weatherSymbol')!)}${Date.parse(visibleCoverage('weatherSymbol')!) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}` : 'ei tulevia arvoja'}</li>
     </ul>
     {#if visiblePoints.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users need to scroll the wide table -->
       <div class="table-scroll" role="region" aria-label="Sääennusteen tuntitaulukko" tabindex="0">
         <table>
           <caption>Sääennuste tunneittain · aika Suomessa</caption>
-          <thead><tr><th scope="col">Aika</th>{#each fields as field}<th scope="col">{field.name} ({field.unit})</th>{/each}</tr></thead>
+          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th>{#each fields as field}<th scope="col">{field.name} ({field.unit})</th>{/each}</tr></thead>
           <tbody>
             {#each visiblePoints as point}
               <tr><th scope="row">{formatTime(point.time)}</th>
+                <td>{#if point.weatherSymbol != null && Object.hasOwn(weatherSymbols, point.weatherSymbol)}
+                  <img src={`/weather-symbols/${point.weatherSymbol}.svg`} alt="" width="32" height="32" />
+                  {weatherSymbols[point.weatherSymbol]}
+                {:else}Puuttuu{/if}</td>
                 {#each fields as field}
                   <td>{valueText(point[field.key])}{#if field.key === 'windDirection' && point.windDirection === 180}{' etelästä'}{/if}</td>
                 {/each}
@@ -124,4 +130,5 @@
   table { border-collapse: collapse; width: 100%; }
   caption { text-align: left; padding: .5rem 0; }
   th, td { padding: .5rem; border-bottom: 1px solid #aabcc5; text-align: left; white-space: nowrap; }
+  td img { vertical-align: middle; }
 </style>
