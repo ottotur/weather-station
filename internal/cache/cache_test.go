@@ -10,7 +10,114 @@ import (
 	"time"
 
 	"weather-station/internal/waterlevel"
+	"weather-station/internal/weather"
 )
+
+type cottageSource struct{ value *weather.Forecast }
+
+func (s cottageSource) CottageForecast(context.Context, time.Time) (*weather.Forecast, error) {
+	return s.value, nil
+}
+
+func TestCottageAtomicWritesAndIsolation(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	normal := Store{Dir: dir}
+	value := 5.0
+	old := &weather.Forecast{
+		Requested:    weather.Location{Latitude: 60.434318, Longitude: 26.687825},
+		Returned:     weather.Location{Latitude: 60.43432, Longitude: 26.68783},
+		AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Units:  weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
+		Points: []weather.Point{{Time: now.Add(time.Hour), Temperature: &value}},
+	}
+	next := *old
+	next.AnalysisTime = now
+	obs := &waterlevel.Observation{ValueCM: 10, ObservedAt: now, FetchedAt: now}
+	if err := normal.SaveObservation(obs); err != nil {
+		t.Fatal(err)
+	}
+	if err := normal.SaveCottageWeather(old); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		broken   Store
+		code     string
+		diskTime time.Time
+	}{
+		{"before rename", Store{Dir: dir, beforeRename: func(string) error { return errors.New("interrupted") }}, "cache_error", old.AnalysisTime},
+		{"after rename", Store{Dir: dir, syncDir: func(string) error { return errors.New("sync") }}, "cache_durability_uncertain", next.AnalysisTime},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := normal.SaveCottageWeather(old); err != nil {
+				t.Fatal(err)
+			}
+			service := weather.NewService(cottageSource{&next}, tc.broken, func() time.Time { return now })
+			service.Refresh(context.Background())
+			state := service.Snapshot()
+			if !state.Forecast.AnalysisTime.Equal(old.AnalysisTime) || state.Attempt.ErrorCode == nil || *state.Attempt.ErrorCode != tc.code {
+				t.Fatalf("invalid state: %+v", state)
+			}
+			restarted := weather.NewService(cottageSource{&next}, normal, func() time.Time { return now })
+			if got := restarted.Snapshot().Forecast; got == nil || !got.AnalysisTime.Equal(tc.diskTime) {
+				t.Fatalf("restart state: %+v", got)
+			}
+			if got, err := normal.LoadObservation(); err != nil || got.ValueCM != 10 {
+				t.Fatalf("water level changed: %+v %v", got, err)
+			}
+		})
+	}
+}
+
+func TestCottageCacheRejectsInvalidCoordinates(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
+	v := 5.0
+	f := &weather.Forecast{
+		Requested:    weather.DefaultCottageLocation(),
+		Returned:     weather.Location{Latitude: 420.434318, Longitude: 26.687825},
+		AnalysisTime: now, ResultTime: now, FetchedAt: now,
+		Units:  weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
+		Points: []weather.Point{{Time: now.Add(time.Hour), Temperature: &v}},
+	}
+	store := Store{Dir: t.TempDir()}
+	if err := store.SaveCottageWeather(f); err == nil {
+		t.Fatal("invalid source coordinate accepted")
+	}
+	// Corrupt an on-disk envelope independently of Save's validation.
+	data, err := json.Marshal(envelope[*weather.Forecast]{Version: 1, Source: "FMI", Station: weather.DefaultCottageLocation().Key(), Parameter: "cottage-weather", Data: f})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(store.Dir, "cottage-weather.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.LoadCottageWeather(); err == nil {
+		t.Fatal("invalid cached coordinate accepted")
+	}
+}
+
+func TestCottageCacheSuppliedLocationIsolation(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
+	location := weather.Location{Latitude: 61.25, Longitude: 27.5}
+	v := 5.0
+	f := &weather.Forecast{
+		Requested: location, Returned: location,
+		AnalysisTime: now, ResultTime: now, FetchedAt: now,
+		Units:  weather.Units{Temperature: "degC", WindSpeed: "m/s", WindGust: "m/s", WindDirection: "deg"},
+		Points: []weather.Point{{Time: now.Add(time.Hour), Temperature: &v}},
+	}
+	store := Store{Dir: t.TempDir(), CottageLocation: &location}
+	if err := store.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	if loaded, err := store.LoadCottageWeather(); err != nil || loaded.Requested != location {
+		t.Fatalf("supplied location cache: %+v, %v", loaded, err)
+	}
+	if _, err := (Store{Dir: store.Dir}).LoadCottageWeather(); err == nil {
+		t.Fatal("cache from another location accepted")
+	}
+}
 
 type observationSource struct{ value *waterlevel.Observation }
 

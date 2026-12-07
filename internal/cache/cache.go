@@ -10,13 +10,16 @@ import (
 	"path/filepath"
 	"time"
 
+	"weather-station/internal/persistence"
 	"weather-station/internal/waterlevel"
+	"weather-station/internal/weather"
 )
 
 type Store struct {
-	Dir          string
-	syncDir      func(string) error
-	beforeRename func(string) error
+	Dir             string
+	CottageLocation *weather.Location
+	syncDir         func(string) error
+	beforeRename    func(string) error
 }
 
 type envelope[T any] struct {
@@ -60,7 +63,7 @@ func (s Store) write(name string, value any) (err error) {
 		syncDir = syncDirectory
 	}
 	if err := syncDir(s.Dir); err != nil {
-		return fmt.Errorf("%w: %v", waterlevel.ErrDurabilityUncertain, err)
+		return fmt.Errorf("%w: %v", persistence.ErrDurabilityUncertain, err)
 	}
 	return nil
 }
@@ -161,6 +164,66 @@ func (s Store) LoadForecast() (*waterlevel.Forecast, error) {
 		return nil, fmt.Errorf("forecast cache: %w", err)
 	}
 	if err = validForecast(f); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+func (s Store) cottageLocation() weather.Location {
+	if s.CottageLocation != nil {
+		return *s.CottageLocation
+	}
+	return weather.DefaultCottageLocation()
+}
+
+func validCottageWeather(f *weather.Forecast, requested weather.Location) error {
+	if f == nil || f.AnalysisTime.IsZero() || f.ResultTime.IsZero() || f.FetchedAt.IsZero() ||
+		!requested.Valid() || f.AnalysisTime.After(f.FetchedAt) || f.Requested != requested ||
+		f.Units != weather.ForecastUnits() || len(f.Points) == 0 {
+		return errors.New("invalid cached cottage forecast")
+	}
+	if !f.Returned.WithinMetre(f.Requested) {
+		return errors.New("invalid cached location")
+	}
+	var previous time.Time
+	finite := false
+	for _, p := range f.Points {
+		if p.Time.IsZero() || (!previous.IsZero() && !p.Time.After(previous)) {
+			return errors.New("invalid cached forecast time")
+		}
+		previous = p.Time
+		for _, item := range []struct {
+			field weather.Field
+			value *float64
+		}{{weather.Temperature, p.Temperature}, {weather.WindSpeed, p.WindSpeed}, {weather.WindGust, p.WindGust}, {weather.WindDirection, p.WindDirection}} {
+			if item.value == nil {
+				continue
+			}
+			if !weather.ValidValue(item.field, *item.value) {
+				return errors.New("invalid cached forecast value")
+			}
+			finite = true
+		}
+	}
+	if !finite {
+		return errors.New("no cached forecast values")
+	}
+	return nil
+}
+
+func (s Store) SaveCottageWeather(f *weather.Forecast) error {
+	if err := validCottageWeather(f, s.cottageLocation()); err != nil {
+		return err
+	}
+	return s.write("cottage-weather.json", envelope[*weather.Forecast]{Version: 1, Source: "FMI", Station: s.cottageLocation().Key(), Parameter: "cottage-weather", Data: f})
+}
+
+func (s Store) LoadCottageWeather() (*weather.Forecast, error) {
+	f, err := read[*weather.Forecast](s, "cottage-weather.json", s.cottageLocation().Key(), "cottage-weather")
+	if err != nil {
+		return nil, fmt.Errorf("cottage weather cache: %w", err)
+	}
+	if err := validCottageWeather(f, s.cottageLocation()); err != nil {
 		return nil, err
 	}
 	return f, nil

@@ -1,4 +1,6 @@
-# Vedenkorkeusnäkymän käyttö
+# Sääaseman näkymän käyttö
+
+## Haminan vedenkorkeus
 
 Näkymä kertoo Haminan Pitäjänsaaren viimeisen mittauksen sekä enintään tulevan
 48 tunnin ennusteen senttimetreinä N2000-järjestelmässä. Kaavion pistettä voi
@@ -28,3 +30,30 @@ vaatii selvityksen ennen tulkinnan muuttamista.
 Lähde on Ilmatieteen laitos, CC BY 4.0. Havainto muunnetaan millimetreistä
 senttimetreiksi. Ennusteen cm-yksikkö on käyttäjän hyväksymä oletus, ei
 suoraan varmennettu FMI:n metatieto.
+
+## Testimökin sää- ja tuuliennuste
+
+Tuntitaulukko näyttää testipisteen lämpötilan (°C), tunnin keskituulen ja
+puuskan (m/s) sekä tuulen tulosuunnan asteina. Puuska on tunnin suurin
+kolmen sekunnin keskituuli. Kyse on malliennusteesta, ei mittaushavainnosta
+eikä lopulliseksi vahvistetun mökkipaikan ennusteesta.
+
+Suunta on tunnin keskiarvo ja kertoo, **mistä** tuuli tulee: esimerkiksi 180° on etelästä. Nollaa ei
+automaattisesti tulkita tyynikoodiksi. Puuttuva arvo merkitään puuttuvaksi,
+eikä sitä korvata nollalla tai arviolla.
+
+Kunkin suureen viimeinen näytettävä arvo ilmoitetaan erikseen. Ennuste voi
+ulottua alle 48 tunnin päähän, ja taulukossa voi olla yksittäisten suureiden
+tai kokonaisen tunnin aukkoja. Ajan kuluessa menneet arvot poistuvat
+ennusteesta. Taulukkoa voi vierittää vaakasuunnassa myös näppäimistöllä.
+Ajat ovat Suomen paikallisaikaa ja näyttävät UTC-siirtymän: esimerkiksi
+kesäajan päättyessä kahden saman kellonajan siirtymät eroavat toisistaan.
+
+Mallin viiteajan ikä yli 12 tuntia merkitsee ennusteen vanhentuneeksi.
+Hakuhäiriö näkyy siitä riippumatta; aiempi kelvollinen ennuste säilyy.
+Paikallisen yhteyden katkoksessa viimeksi saadun tiedon tuoreutta ei voi
+varmistaa. Tallennuksen epävarmuudessa vanha ennuste jää muistiin, vaikka
+uudelleenkäynnistyksen jälkeen levyltä saattaa löytyä uusi.
+
+Lähde on Ilmatieteen laitoksen avoin data, HARMONIE (MEPS)
+-pistesääennuste, CC BY 4.0.

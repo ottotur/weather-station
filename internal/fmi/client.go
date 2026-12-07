@@ -9,17 +9,19 @@ import (
 	"time"
 
 	"weather-station/internal/waterlevel"
+	"weather-station/internal/weather"
 )
 
 const maxResponseBytes = 2 << 20
 
 type Client struct {
-	BaseURL string
-	HTTP    *http.Client
+	BaseURL         string
+	HTTP            *http.Client
+	CottageLocation weather.Location
 }
 
 func NewClient(baseURL string) *Client {
-	return &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 30 * time.Second}}
+	return &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 30 * time.Second}, CottageLocation: weather.DefaultCottageLocation()}
 }
 
 func (c *Client) get(ctx context.Context, query string, now time.Time, forecast bool) ([]byte, error) {
@@ -47,7 +49,41 @@ func (c *Client) get(ctx context.Context, query string, now time.Time, forecast 
 	q.Set("starttime", start.UTC().Format(time.RFC3339))
 	q.Set("endtime", end.UTC().Format(time.RFC3339))
 	u.RawQuery = q.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	return c.fetch(ctx, u.String())
+}
+
+// CottageWeather fetches the raw, bounded forecast for the test cottage.
+// Validation and interpretation of the response are separate from this query.
+func (c *Client) CottageWeather(ctx context.Context, now time.Time) ([]byte, error) {
+	u, err := url.Parse(c.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	start := now.UTC().Truncate(time.Hour)
+	q := url.Values{}
+	q.Set("service", "WFS")
+	q.Set("version", "2.0.0")
+	q.Set("request", "GetFeature")
+	q.Set("storedquery_id", "fmi::forecast::harmonie::surface::point::multipointcoverage")
+	q.Set("latlon", c.CottageLocation.Key())
+	q.Set("parameters", "Temperature,WindSpeedMS,WindGust,WindDirection")
+	q.Set("timestep", "60")
+	q.Set("starttime", start.Format(time.RFC3339))
+	q.Set("endtime", start.Add(48*time.Hour).Format(time.RFC3339))
+	u.RawQuery = q.Encode()
+	return c.fetch(ctx, u.String())
+}
+
+func (c *Client) CottageForecast(ctx context.Context, now time.Time) (*weather.Forecast, error) {
+	data, err := c.CottageWeather(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	return parseCottageWeather(data, now, c.CottageLocation)
+}
+
+func (c *Client) fetch(ctx context.Context, rawURL string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
