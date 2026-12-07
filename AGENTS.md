@@ -26,6 +26,10 @@
 
 ## Agent skills
 
+### Code review
+
+For code reviews and follow-up reviews, read `docs/agents/code-review.md`.
+
 ### Issue tracker
 
 For reading, creating or updating issues, use GitHub Issues.
