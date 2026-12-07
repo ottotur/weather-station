@@ -12,7 +12,7 @@
 
 ## 3. Koko ketjun tarkistus
 
-- [ ] 3.1 Laajenna kehityskoneen FMI-valepalvelimeen perustuvaa koko ketjun testiä: varmista, että tunnettu koodi näkyy tekstinä ja kuvakkeena, ja tarkista symbolin puutteen ja rikkinäisen säävastauksen vaikutukset sääennusteeseen ja vedenkorkeuteen. Aja OpenSpec-validointi, Go- ja web-tarkistukset sekä selaintestit.
+- [x] 3.1 Laajenna kehityskoneen FMI-valepalvelimeen perustuvaa koko ketjun testiä: varmista, että tunnettu koodi näkyy tekstinä ja kuvakkeena, ja tarkista symbolin puutteen ja rikkinäisen säävastauksen vaikutukset sääennusteeseen ja vedenkorkeuteen. Aja OpenSpec-validointi, Go- ja web-tarkistukset sekä selaintestit.
 
 ## Workflow follow-up
 
