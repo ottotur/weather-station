@@ -1,11 +1,14 @@
 package fmi
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"math"
 	"net/http"
 	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -28,26 +31,52 @@ func TestCottageWeatherInvalidResponsePreservesPublishedForecast(t *testing.T) {
 	if first.Forecast == nil || first.Attempt.Result != "success" {
 		t.Fatalf("valid response not published: %+v", first)
 	}
+	cachePath := filepath.Join(store.Dir, "cottage-weather.json")
+	originalCache, err := os.ReadFile(cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := cottageSample(t)
+	const originalValues = "5.0 6.91 12.7 169.0 32.0 0.9"
+	const changedValues = "99.0 6.91 12.7 169.0 32.0 0.9"
+	if !strings.Contains(sample, originalValues) {
+		t.Fatal("fixture's first forecast value not found")
+	}
+	changedSample := strings.Replace(sample, originalValues, changedValues, 1)
+	changedForecast, err := ParseCottageWeather([]byte(changedSample), now)
+	if err != nil || changedForecast.Points[0].Temperature == nil || *changedForecast.Points[0].Temperature != 99 {
+		t.Fatalf("changed value is not distinguishable: %v", err)
+	}
 	for _, invalid := range []string{
 		`<ExceptionReport/>`,
-		strings.Replace(cottageSample(t), "</gml:DataBlock>", `</gml:DataBlock><gml:File/>`, 1),
-		strings.Replace(cottageSample(t), "</gml:TimePeriod>", `</gml:TimePeriod><gml:TimeInstant gml:id="other-time"><gml:timePosition>2026-11-17T18:00:00Z</gml:timePosition></gml:TimeInstant>`, 1),
-		strings.Replace(cottageSample(t), "<om:featureOfInterest>", `<om:featureOfInterest xlink:href="https://example.invalid/other-point">`, 1),
-		strings.Replace(cottageSample(t), "<gml:pos>", `<gml:pos srsName="urn:unknown">`, 1),
-		strings.Replace(cottageSample(t), "<gmlcov:positions>", `<gmlcov:positions srsDimension="2">`, 1),
-		strings.Replace(cottageSample(t), "<gml:pos>", `<gml:pos srsDimension="2" srsDimension="3">`, 1),
-		strings.Replace(cottageSample(t), "<gmlcov:positions>", `<gmlcov:positions srsName="`+strings.ReplaceAll(weatherCRS, "&", "&amp;")+`" srsName="urn:unknown">`, 1),
+		strings.Replace(sample, "</gml:DataBlock>", `</gml:DataBlock><gml:File/>`, 1),
+		strings.Replace(sample, "</gml:TimePeriod>", `</gml:TimePeriod><gml:TimeInstant gml:id="other-time"><gml:timePosition>2026-11-17T18:00:00Z</gml:timePosition></gml:TimeInstant>`, 1),
+		strings.Replace(sample, "<om:featureOfInterest>", `<om:featureOfInterest xlink:href="https://example.invalid/other-point">`, 1),
+		strings.Replace(sample, "<gml:pos>", `<gml:pos srsName="urn:unknown">`, 1),
+		strings.Replace(sample, "<gmlcov:positions>", `<gmlcov:positions srsDimension="2">`, 1),
+		strings.Replace(sample, "<gml:pos>", `<gml:pos srsDimension="2" srsDimension="3">`, 1),
+		strings.Replace(sample, "<gmlcov:positions>", `<gmlcov:positions srsName="`+strings.ReplaceAll(weatherCRS, "&", "&amp;")+`" srsName="urn:unknown">`, 1),
 	} {
+		if invalid != `<ExceptionReport/>` {
+			if !strings.Contains(invalid, originalValues) {
+				t.Fatal("invalid fixture is missing the value to change")
+			}
+			invalid = strings.Replace(invalid, originalValues, changedValues, 1)
+		}
 		response = invalid
 		service.Refresh(context.Background())
 		after := service.Snapshot()
-		if after.Forecast == nil || *after.Forecast.Points[0].Temperature != *first.Forecast.Points[0].Temperature || after.Attempt.Result != "error" {
+		if !reflect.DeepEqual(after.Forecast, first.Forecast) || after.Attempt.Result != "error" {
 			t.Fatalf("invalid response replaced forecast: %+v", after)
 		}
-	}
-	restarted := weather.NewService(client, store, func() time.Time { return now })
-	if got := restarted.Snapshot().Forecast; got == nil || *got.Points[0].Temperature != *first.Forecast.Points[0].Temperature {
-		t.Fatal("last valid forecast not retained on disk")
+		persisted, err := os.ReadFile(cachePath)
+		if err != nil || !bytes.Equal(persisted, originalCache) {
+			t.Fatalf("invalid response changed the persisted forecast: %v", err)
+		}
+		restarted := weather.NewService(client, store, func() time.Time { return now })
+		if got := restarted.Snapshot().Forecast; !reflect.DeepEqual(got, first.Forecast) {
+			t.Fatal("last valid forecast not retained after restart")
+		}
 	}
 }
 
@@ -85,6 +114,27 @@ func TestCottageWeatherSample(t *testing.T) {
 		p.WindGust == nil || *p.WindGust != 12.7 ||
 		p.WindDirection == nil || *p.WindDirection != 169 {
 		t.Fatalf("wrong first point: %+v", p)
+	}
+}
+
+func TestCottageWeatherAlternativeNamespacePrefix(t *testing.T) {
+	sample := cottageSample(t)
+	if !strings.Contains(sample, `xmlns:gml="http://www.opengis.net/gml/3.2"`) || !strings.Contains(sample, "gml:") {
+		t.Fatal("fixture's GML prefix not found")
+	}
+	alternative := strings.Replace(sample, `xmlns:gml="http://www.opengis.net/gml/3.2"`, `xmlns:geo="http://www.opengis.net/gml/3.2"`, 1)
+	alternative = strings.ReplaceAll(alternative, "gml:", "geo:")
+	now := time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)
+	want, err := ParseCottageWeather([]byte(sample), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParseCottageWeather([]byte(alternative), now)
+	if err != nil {
+		t.Fatalf("valid namespace prefix rejected: %v", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatal("changing the namespace prefix altered the forecast")
 	}
 }
 

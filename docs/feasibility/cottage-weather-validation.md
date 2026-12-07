@@ -65,6 +65,10 @@ lähdevastauksia, eivät FMI:n jatkuvaa saatavuutta.
 - Säävastauksen toistetut XML-attribuutit hylätään. Synteettiset testit
   kattavat koordinaattien ja ylempien piste-elementtien toistot,
   nimiavaruusetuliitteiden vaihtumisen ja aiemman ennusteen säilymisen.
+- Säilytystestissä virheellisen vastauksen ennustearvo eroaa kelvollisesta:
+  jokaisen vastauksen jälkeen verrataan sekä muistitilaa että välimuistitiedoston
+  tavuja ja tarkistetaan uudelleenkäynnistyksen tulos. Erillinen positiivinen
+  testi hyväksyy saman nimiavaruuden toisella etuliitteellä.
 
 Kenttäviitteiden ja malliajan rajatut tulkinnat eivät ole yleinen
 XSD-validointi tai vahvistus kaikista FMI:n käyttämistä muodoista.
