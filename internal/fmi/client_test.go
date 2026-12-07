@@ -51,7 +51,7 @@ func TestCottageWeatherQuery(t *testing.T) {
 					"request":        {"GetFeature"},
 					"storedquery_id": {"fmi::forecast::harmonie::surface::point::multipointcoverage"},
 					"latlon":         {"60.434318,26.687825"},
-					"parameters":     {"Temperature,WindSpeedMS,WindGust,WindDirection"},
+					"parameters":     {"Temperature,WindSpeedMS,WindGust,WindDirection,WeatherSymbol3"},
 					"timestep":       {"60"},
 					"starttime":      {tc.start},
 					"endtime":        {start.Add(48 * time.Hour).Format(time.RFC3339)},

@@ -2,6 +2,9 @@ package weather
 
 import (
 	"math"
+	"os"
+	"regexp"
+	"strconv"
 	"testing"
 )
 
@@ -19,6 +22,38 @@ func TestLocationValidationAndDistance(t *testing.T) {
 	} {
 		if invalid.Valid() || invalid.WithinMetre(DefaultCottageLocation()) {
 			t.Errorf("invalid point accepted: %+v", invalid)
+		}
+	}
+}
+
+// Keep the independently deployed UI labels aligned with the backend validator.
+func TestWeatherSymbolCodesMatchWeb(t *testing.T) {
+	source, err := os.ReadFile("../../web/src/weatherSymbols.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches := regexp.MustCompile(`\b([0-9]+):\s*'[^']+'`).FindAllSubmatch(source, -1)
+	if len(matches) == 0 {
+		t.Fatal("no weather symbol labels found")
+	}
+	ui := make(map[int]bool, len(matches))
+	for _, match := range matches {
+		code, err := strconv.Atoi(string(match[1]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ui[code] {
+			t.Errorf("duplicate UI symbol %d", code)
+		}
+		ui[code] = true
+		if !ValidValue(WeatherSymbol, float64(code)) {
+			t.Errorf("UI symbol %d is not accepted by the backend", code)
+		}
+	}
+	// WeatherSymbol3 is a small nonnegative index; also check unassigned codes.
+	for code := 0; code <= 9999; code++ {
+		if ValidValue(WeatherSymbol, float64(code)) && !ui[code] {
+			t.Errorf("backend symbol %d has no UI label", code)
 		}
 	}
 }

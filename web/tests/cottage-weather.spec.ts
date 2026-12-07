@@ -10,11 +10,11 @@ const forecast = {
   metadata: { analysisTime: '2026-10-24T21:00:00Z', resultTime: '2026-10-24T23:00:00Z', fetchedAt: '2026-10-25T00:00:00Z' },
   coverage: {
     temperature: '2026-10-25T01:00:00Z', windSpeed: '2026-10-25T01:00:00Z',
-    windGust: '2026-10-25T00:00:00Z', windDirection: '2026-10-25T01:00:00Z'
+    windGust: '2026-10-25T00:00:00Z', windDirection: '2026-10-25T01:00:00Z', weatherSymbol: '2026-10-25T00:00:00Z'
   },
   points: [
-    { time: '2026-10-25T00:00:00Z', temperature: 5, windSpeed: 6.9, windGust: 12.7, windDirection: 180 },
-    { time: '2026-10-25T01:00:00Z', temperature: 4.7, windSpeed: 0, windGust: null, windDirection: 0 }
+    { time: '2026-10-25T00:00:00Z', temperature: 5, windSpeed: 6.9, windGust: 12.7, windDirection: 180, weatherSymbol: 3 },
+    { time: '2026-10-25T01:00:00Z', temperature: 4.7, windSpeed: 0, windGust: null, windDirection: 0, weatherSymbol: null }
   ]
 };
 
@@ -25,7 +25,13 @@ test('säätaulukko, suunta, kattavuus ja kesäaikasiirtymä mobiilissa', async 
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Testimökin sää- ja tuuliennuste' }) });
   await expect(section.getByText('Testipiste 60.434318, 26.687825 · säämallin ennuste')).toBeVisible();
   await expect(section.getByText('180 etelästä')).toBeVisible();
-  await expect(section.getByText('Puuttuu', { exact: true })).toBeVisible();
+  await expect(section.locator('tbody tr').nth(1).locator('td').first()).toHaveText('Puuttuu');
+  await expect(section.getByText('Pilvistä', { exact: true })).toBeVisible();
+  await expect(section.getByText(/Säätila: viimeinen arvo.*alle 48 h/)).toBeVisible();
+  const image = section.locator('tbody tr').first().locator('img');
+  await expect(image).toHaveAttribute('src', '/weather-symbols/3.svg');
+  await expect(image).toHaveAttribute('alt', '');
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(section.getByText(/Puuska: viimeinen arvo.*alle 48 h/)).toBeVisible();
   await expect(section.getByText(/HARMONIE/)).toBeVisible();
   await expect(section.getByText(/tyyni/i)).toHaveCount(0);
@@ -34,6 +40,42 @@ test('säätaulukko, suunta, kattavuus ja kesäaikasiirtymä mobiilissa', async 
   await expect(rows.nth(1)).toContainText('UTC+2');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(section.getByRole('region', { name: 'Sääennusteen tuntitaulukko' })).toHaveAttribute('tabindex', '0');
+  const tableRegion = section.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
+  await tableRegion.focus();
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => tableRegion.evaluate(el => el.scrollWidth > el.clientWidth && el.scrollLeft > 0)).toBe(true);
+});
+
+test('kaikilla FMI:n sääkoodeilla on oikea teksti ja paikallinen kuva', async ({ page }) => {
+  const expected: Record<number, string> = {
+    1: 'Selkeää', 2: 'Puolipilvistä', 3: 'Pilvistä',
+    21: 'Heikkoja sadekuuroja', 22: 'Sadekuuroja', 23: 'Voimakkaita sadekuuroja',
+    31: 'Heikkoa vesisadetta', 32: 'Vesisadetta', 33: 'Voimakasta vesisadetta',
+    41: 'Heikkoja lumikuuroja', 42: 'Lumikuuroja', 43: 'Voimakkaita lumikuuroja',
+    51: 'Heikkoa lumisadetta', 52: 'Lumisadetta', 53: 'Voimakasta lumisadetta',
+    61: 'Ukkoskuuroja', 62: 'Voimakkaita ukkoskuuroja', 63: 'Ukkosta', 64: 'Voimakasta ukkosta',
+    71: 'Heikkoja räntäkuuroja', 72: 'Räntäkuuroja', 73: 'Voimakkaita räntäkuuroja',
+    81: 'Heikkoa räntäsadetta', 82: 'Räntäsadetta', 83: 'Voimakasta räntäsadetta',
+    91: 'Utua', 92: 'Sumua'
+  };
+  const codes = Object.keys(expected).map(Number);
+  const points = [...codes, 999, 3.5].map((code, index) => ({
+    ...forecast.points[0], time: new Date(Date.parse(forecast.serverTime) + (index + 1) * 3600000).toISOString(), weatherSymbol: code
+  }));
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: { ...forecast, points } }));
+  await page.goto('/');
+  const rows = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Testimökin sää- ja tuuliennuste' }) }).locator('tbody tr');
+  for (const [index, code] of codes.entries()) {
+    const cell = rows.nth(index).locator('td').first();
+    await expect(cell).toContainText(expected[code]);
+    const image = cell.locator('img');
+    await expect(image).toHaveAttribute('src', `/weather-symbols/${code}.svg`);
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
+  for (const index of [codes.length, codes.length + 1]) {
+    await expect(rows.nth(index).locator('td').first()).toHaveText('Puuttuu');
+    await expect(rows.nth(index).locator('img')).toHaveCount(0);
+  }
 });
 
 test('puute, vanhentuminen, hakuhäiriö ja yhteyskatko', async ({ page }) => {
@@ -86,6 +128,27 @@ test('yhteyskatkossa menneet ennusteet poistuvat ja kattavuus päivittyy', async
   await expect(section.getByText(/tuoreutta ei voi varmistaa/)).toBeVisible();
   await expect(section.locator('tbody tr')).toHaveCount(0);
   await expect(section.getByText('Puuska: ei tulevia arvoja')).toBeVisible();
+  await expect(section.getByText('Säätila: ei tulevia arvoja')).toBeVisible();
+});
+
+test('säätilan ja muiden kenttien kattavuus käyttää samaa 48 tunnin rajaa', async ({ page }) => {
+  const initial = new Date(forecast.serverTime);
+  const end = new Date(initial.getTime() + 48 * 3_600_000 + 30_000).toISOString();
+  await page.clock.install({ time: initial });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+    ...forecast, coverage: { ...forecast.coverage, temperature: end, weatherSymbol: end }
+  } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const temperature = section.locator('li').filter({ hasText: 'Lämpötila:' });
+  const condition = section.locator('li').filter({ hasText: 'Säätila:' });
+  await expect(temperature).toContainText('viimeinen arvo');
+  await expect(condition).toContainText('viimeinen arvo');
+  await expect(temperature).not.toContainText('alle 48 h');
+  await expect(condition).not.toContainText('alle 48 h');
+  await page.clock.fastForward('00:31');
+  await expect(temperature).toContainText('alle 48 h');
+  await expect(condition).toContainText('alle 48 h');
 });
 
 test('tuoreusraja ylittyy ennen seuraavaa palvelinpäivitystä', async ({ page }) => {

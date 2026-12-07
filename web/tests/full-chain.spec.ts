@@ -100,6 +100,8 @@ test('mökkisää: tallenne ja osittainen lyhyt ennuste lähteestä näkymään'
   const dir = mkdtempSync(join(process.env.WEATHER_E2E_TMPDIR ?? tmpdir(), 'cottage-e2e-'));
   const binary = join(dir, 'weather-station');
   const sample = readFileSync(join(root, 'docs/feasibility/evidence/weather-wind/cottage.xml'), 'utf8');
+  const observation = readFileSync(join(root, 'docs/feasibility/evidence/hamina-observation.xml'));
+  const waterForecast = readFileSync(join(root, 'docs/feasibility/evidence/hamina-forecast.xml'));
   let child: ChildProcess | undefined;
   let mock: Server | undefined;
   let current = sample;
@@ -108,7 +110,7 @@ test('mökkisää: tallenne ja osittainen lyhyt ennuste lähteestä näkymään'
     mock = createServer((req, res) => {
       const query = new URL(req.url!, 'http://localhost').searchParams.get('storedquery_id') ?? '';
       if (query.includes('harmonie')) res.end(current);
-      else { res.writeHead(503); res.end(); }
+      else res.end(query.includes('observations') ? observation : waterForecast);
     });
     await new Promise<void>(resolve => mock!.listen(0, '127.0.0.1', resolve));
     const sourcePort = (mock.address() as { port: number }).port;
@@ -117,7 +119,7 @@ test('mökkisää: tallenne ja osittainen lyhyt ennuste lähteestä näkymään'
     const appPort = (allocate.address() as { port: number }).port;
     await new Promise<void>((resolve, reject) => allocate.close(err => err ? reject(err) : resolve()));
     const url = `http://127.0.0.1:${appPort}`;
-    async function start(cache: string) {
+    async function start(cache: string, result = 'success') {
       child = spawn(binary, [], { cwd: root, env: { ...process.env,
         WEATHER_LISTEN: `127.0.0.1:${appPort}`, WEATHER_SOURCE_URL: `http://127.0.0.1:${sourcePort}/wfs`,
         WEATHER_CACHE_DIR: join(dir, cache), WEATHER_STATIC_DIR: join(root, 'web/dist'), WEATHER_TEST_NOW: '2026-11-17T18:06:00Z'
@@ -127,6 +129,10 @@ test('mökkisää: tallenne ja osittainen lyhyt ennuste lähteestä näkymään'
           const r = await fetch(`${url}/api/weather/cottage`);
           return (await r.json()).attempt.result;
         } catch { return 'pending'; }
+      }, { timeout: 10_000 }).toBe(result);
+      await expect.poll(async () => {
+        const r = await fetch(`${url}/api/water-level/hamina`);
+        return (await r.json()).observation.attempt.result;
       }, { timeout: 10_000 }).toBe('success');
     }
     async function stop() {
@@ -144,6 +150,11 @@ test('mökkisää: tallenne ja osittainen lyhyt ennuste lähteestä näkymään'
     await expect(region).toBeVisible();
     await expect(region.locator('tbody tr')).toHaveCount(48);
     await expect(region.locator('tbody tr').first()).toContainText('6,37');
+    await expect(region.locator('tbody tr').first()).toContainText('Vesisadetta');
+    const icon = region.locator('tbody tr').first().locator('img');
+    await expect(icon).toHaveAttribute('src', '/weather-symbols/32.svg');
+    await expect.poll(() => icon.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
     await stop();
 
     current = sample.replace(
@@ -158,6 +169,28 @@ test('mökkisää: tallenne ja osittainen lyhyt ennuste lähteestä näkymään'
     await expect(region.locator('tbody tr')).toHaveCount(2);
     await expect(region.locator('tbody tr').first()).toContainText('Puuttuu');
     await expect(page.getByText(/Puuska: viimeinen arvo.*alle 48 h/)).toBeVisible();
+    await stop();
+
+    current = sample.replace(/^.*<swe:field name="WeatherSymbol3".*\n/m, '').replace(
+      /(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/,
+      (_, open: string, content: string, close: string) => open + content.split('\n').map((line: string) => {
+        const values = line.trim().split(/\s+/);
+        return values.length === 6 ? [...values.slice(0, 4), values[5]].join(' ') : line;
+      }).join('\n') + close
+    );
+    await start('missing-symbol');
+    await page.goto(url);
+    await expect(region.locator('tbody tr').first().locator('td').first()).toHaveText('Puuttuu');
+    await expect(region.locator('tbody tr').first()).toContainText('6,37');
+    await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
+    await stop();
+
+    current = '<broken>';
+    await start('full', 'error');
+    await page.goto(url);
+    await expect(region.locator('tbody tr').first()).toContainText('Vesisadetta');
+    await expect(page.getByText(/Sääennusteen haussa on häiriö/)).toBeVisible();
+    await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
     await stop();
   } finally {
     if (child) {

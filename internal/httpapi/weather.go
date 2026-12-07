@@ -19,6 +19,7 @@ type weatherCoverage struct {
 	WindSpeed     *time.Time `json:"windSpeed"`
 	WindGust      *time.Time `json:"windGust"`
 	WindDirection *time.Time `json:"windDirection"`
+	WeatherSymbol *time.Time `json:"weatherSymbol"`
 }
 
 func weatherPoints(f *weather.Forecast, now time.Time) ([]weather.Point, weatherCoverage) {
@@ -49,6 +50,9 @@ func weatherPoints(f *weather.Forecast, now time.Time) ([]weather.Point, weather
 		}
 		if p.WindDirection != nil {
 			last.WindDirection = &t
+		}
+		if p.WeatherSymbol != nil {
+			last.WeatherSymbol = &t
 		}
 	}
 	return points, last
@@ -85,7 +89,7 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		SchemaVersion int               `json:"schemaVersion"`
 		ServerTime    time.Time         `json:"serverTime"`
 		Requested     weather.Location  `json:"requested"`
-		Units         weather.Units     `json:"units"`
+		Units         any               `json:"units"`
 		Status        string            `json:"status"`
 		FetchError    bool              `json:"fetchError"`
 		FetchErrorAt  time.Time         `json:"fetchErrorAt"`
@@ -97,8 +101,11 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}{
 		SchemaVersion: 1, ServerTime: now,
 		Requested: requested,
-		Units:     weather.ForecastUnits(),
-		Status:    snapshot.Status(now), FetchError: snapshot.FetchError(now), FetchErrorAt: snapshot.FetchErrorAt(), Attempt: snapshot.Attempt,
+		Units: struct {
+			weather.Units
+			WeatherSymbol string `json:"weatherSymbol"`
+		}{weather.ForecastUnits(), "index"},
+		Status: snapshot.Status(now), FetchError: snapshot.FetchError(now), FetchErrorAt: snapshot.FetchErrorAt(), Attempt: snapshot.Attempt,
 		Metadata: metadata, Coverage: coverage, Points: points,
 		Source: map[string]string{"name": "Ilmatieteen laitos", "dataset": "HARMONIE (MEPS) -pistesääennuste", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"},
 	}

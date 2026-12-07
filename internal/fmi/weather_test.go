@@ -31,6 +31,14 @@ func TestCottageWeatherInvalidResponsePreservesPublishedForecast(t *testing.T) {
 	if first.Forecast == nil || first.Attempt.Result != "success" {
 		t.Fatalf("valid response not published: %+v", first)
 	}
+	if first.Forecast.Points[0].WeatherSymbol == nil || *first.Forecast.Points[0].WeatherSymbol != 32 {
+		t.Fatal("weather symbol not published")
+	}
+	*first.Forecast.Points[0].WeatherSymbol = 3
+	if *service.Snapshot().Forecast.Points[0].WeatherSymbol != 32 {
+		t.Fatal("snapshot shares symbol pointer")
+	}
+	first = service.Snapshot()
 	cachePath := filepath.Join(store.Dir, "cottage-weather.json")
 	originalCache, err := os.ReadFile(cachePath)
 	if err != nil {
@@ -334,6 +342,89 @@ func TestCottageWeatherMissingValues(t *testing.T) {
 	}
 	if f.Points[2].Temperature == nil {
 		t.Fatal("other points must remain valid")
+	}
+}
+
+func TestCottageWeatherSymbols(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 6, 0, 0, time.UTC)
+	sample := cottageSample(t)
+	f, err := ParseCottageWeather([]byte(sample), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[int]bool{}
+	for _, p := range f.Points {
+		if p.WeatherSymbol != nil {
+			found[*p.WeatherSymbol] = true
+		}
+	}
+	for _, code := range []int{3, 31, 32} {
+		if !found[code] {
+			t.Errorf("sample code %d missing", code)
+		}
+	}
+	for _, code := range []string{"999", "3.5", "NaN"} {
+		s := strings.Replace(sample, "5.0 6.91 12.7 169.0 32.0 0.9", "5.0 6.91 12.7 169.0 "+code+" 0.9", 1)
+		got, err := ParseCottageWeather([]byte(s), now)
+		if err != nil || got.Points[0].WeatherSymbol != nil || got.Points[0].Temperature == nil {
+			t.Fatalf("invalid symbol %s: %v", code, err)
+		}
+	}
+	bad := strings.Replace(sample, "param=WeatherSymbol3&amp;language=eng", "param=Temperature&amp;language=eng", 1)
+	if bad == sample {
+		t.Fatal("symbol reference missing from fixture")
+	}
+	if _, err := ParseCottageWeather([]byte(bad), now); err == nil {
+		t.Fatal("contradictory symbol reference accepted")
+	}
+	transform := func(removeSymbol, symbolsOnly, reorder bool) string {
+		s := sample
+		symbolField := `              <swe:field name="WeatherSymbol3"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WeatherSymbol3&amp;language=eng"/>`
+		temperatureField := `              <swe:field name="Temperature"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Temperature&amp;language=eng"/>`
+		if !strings.Contains(s, symbolField) {
+			t.Fatal("symbol field missing from fixture")
+		}
+		if removeSymbol {
+			s = strings.Replace(s, symbolField+"\n", "", 1)
+		}
+		if reorder {
+			s = strings.Replace(s, temperatureField, "TEMP_FIELD", 1)
+			s = strings.Replace(s, symbolField, temperatureField, 1)
+			s = strings.Replace(s, "TEMP_FIELD", symbolField, 1)
+		}
+		start := strings.Index(s, "<gml:doubleOrNilReasonTupleList>")
+		end := strings.Index(s, "</gml:doubleOrNilReasonTupleList>")
+		lines := strings.Split(s[start:end], "\n")
+		for i := 1; i < len(lines); i++ {
+			parts := strings.Fields(lines[i])
+			if len(parts) != 6 {
+				continue
+			}
+			if symbolsOnly {
+				for j := 0; j < 4; j++ {
+					parts[j] = "NaN"
+				}
+			}
+			if reorder {
+				parts[0], parts[4] = parts[4], parts[0]
+			}
+			if removeSymbol {
+				parts = append(parts[:4], parts[5:]...)
+			}
+			lines[i] = strings.Join(parts, " ")
+		}
+		return s[:start] + strings.Join(lines, "\n") + s[end:]
+	}
+	without, err := ParseCottageWeather([]byte(transform(true, false, false)), now)
+	if err != nil || without.Points[0].WeatherSymbol != nil || without.Points[0].Temperature == nil {
+		t.Fatalf("missing symbol column: %v", err)
+	}
+	reordered, err := ParseCottageWeather([]byte(transform(false, false, true)), now)
+	if err != nil || *reordered.Points[0].WeatherSymbol != 32 || *reordered.Points[0].Temperature != 5 {
+		t.Fatalf("reordered symbol: %v", err)
+	}
+	if _, err := ParseCottageWeather([]byte(transform(false, true, false)), now); err == nil {
+		t.Fatal("symbol-only forecast accepted")
 	}
 }
 

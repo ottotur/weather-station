@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +18,41 @@ type cottageSource struct{ value *weather.Forecast }
 
 func (s cottageSource) CottageForecast(context.Context, time.Time) (*weather.Forecast, error) {
 	return s.value, nil
+}
+
+func TestCottageWeatherLegacyAndSymbolCache(t *testing.T) {
+	now := time.Date(2026, 11, 17, 18, 0, 0, 0, time.UTC)
+	temp, symbol := 5.0, 32
+	f := &weather.Forecast{
+		Requested: weather.DefaultCottageLocation(), Returned: weather.DefaultCottageLocation(),
+		AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Units:  weather.ForecastUnits(),
+		Points: []weather.Point{{Time: now.Add(time.Hour), Temperature: &temp, WeatherSymbol: &symbol}},
+	}
+	store := Store{Dir: t.TempDir()}
+	if err := store.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	restarted := weather.NewService(nil, store, func() time.Time { return now })
+	if got := restarted.Snapshot().Forecast; got == nil || got.Points[0].WeatherSymbol == nil || *got.Points[0].WeatherSymbol != 32 {
+		t.Fatalf("symbol not restored: %+v", got)
+	}
+	path := filepath.Join(store.Dir, "cottage-weather.json")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := strings.Replace(string(b), `,"weatherSymbol":32`, "", 1)
+	if legacy == string(b) {
+		t.Fatal("symbol field missing")
+	}
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.LoadCottageWeather()
+	if err != nil || got.Points[0].WeatherSymbol != nil || !got.AnalysisTime.Equal(f.AnalysisTime) || !got.FetchedAt.Equal(f.FetchedAt) || !got.Points[0].Time.Equal(f.Points[0].Time) {
+		t.Fatalf("legacy cache: %+v %v", got, err)
+	}
 }
 
 func TestCottageAtomicWritesAndIsolation(t *testing.T) {
