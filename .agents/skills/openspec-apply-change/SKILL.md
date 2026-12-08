@@ -128,6 +128,9 @@ In both branches, never create the root as a side effect: do not run `openspec i
 
 7. **On completion or pause, show status**
 
+   For retrospective evaluation of a recorded apply run, use
+   `docs/agents/openspec-completion-evaluation.md`.
+
    Display:
    - Tasks completed this session
    - Overall progress: "N/M tasks complete"

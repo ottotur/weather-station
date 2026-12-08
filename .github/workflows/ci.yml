@@ -28,6 +28,8 @@ jobs:
         run: python3 docs/feasibility/evidence/weather-wind/verify.py
       - name: Validate OpenSpec
         run: npx --yes @fission-ai/openspec@2.3.0 validate --all --strict --no-interactive
+      - name: Test OpenSpec completion evaluation
+        run: python3 -B -m unittest discover -s tests/agent_workflow -v
       - name: Go race tests
         run: go test -race ./...
       - name: Go vet

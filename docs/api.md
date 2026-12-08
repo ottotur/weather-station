@@ -57,8 +57,12 @@ yksikkö on ristiriitainen tai tuntematon; aiempi tarkistettu aineisto säilyy.
 `requested.latitude=60.434318`, `requested.longitude=26.687825` on testipiste,
 ei lopulliseksi hyväksytty mökkipaikka.
 
-Juurikentät ovat `schemaVersion`, `serverTime`, `requested`, `units`, `status`,
-`fetchError`, `fetchErrorAt`, `attempt`, `metadata`, `coverage`, `points` ja `source`.
+Version 2 juurikentät ovat `schemaVersion: 2`, `serverTime`, `requested`,
+`edited` ja `harmonie`. Molemmat lähdeoliot sisältävät erikseen kentät `units`,
+`status`, `fetchError`, `fetchErrorAt`, `attempt`, `metadata`, `coverage`,
+`points` ja `source`. Edited sisältää lämpötilan ja sääsymbolin sekä tuulen;
+HARMONIE sisältää vain tuulen, eikä sen arvoja käytetä Editedin aukkojen
+täyttämiseen. HARMONIEn lämpötila ja sääsymboli ovat aina `null`.
 Yksiköt ovat `temperature: degC`, `windSpeed: m/s`, `windGust: m/s` ja
 `windDirection: deg` sekä `weatherSymbol: index`. Suunta kertoo mistä tuuli tulee; 0° ei ole varmennettu
 tyynikoodi. Aikaleimat ovat UTC:ssa.
@@ -86,16 +90,31 @@ null-rivejä aukkojen näyttämiseksi: ne eivät ole lähteen palauttamia arvoja
 `coverage` kertoo kullekin kentälle viimeisen **näytettävän** äärellisen arvon
 ajan tai `null`. Ajan kuluminen voi lyhentää kattavuutta ilman uutta hakua.
 
-Esimerkki tyhjän käynnistyksen olennaisista kentistä:
+Esimerkki, jossa vain Edited on käytettävissä (yksiköt ja lähdemerkinnät
+lyhennetty esimerkissä):
 
 ```json
 {
-  "status": "missing",
-  "fetchError": false,
-  "fetchErrorAt": "2026-11-17T20:00:00Z",
-  "attempt": {"lastAttemptAt": null, "result": "pending", "errorCode": null},
-  "metadata": null,
-  "coverage": {"temperature": null, "windSpeed": null, "windGust": null, "windDirection": null, "weatherSymbol": null},
-  "points": []
+  "schemaVersion": 2,
+  "serverTime": "2026-11-17T18:00:00Z",
+  "requested": {"latitude": 60.434318, "longitude": 26.687825},
+  "edited": {
+    "units": {"temperature": "degC", "windSpeed": "m/s", "windGust": "m/s", "windDirection": "deg", "weatherSymbol": "index"},
+    "status": "fresh", "fetchError": false, "fetchErrorAt": "2026-11-17T20:00:00Z",
+    "attempt": {"lastAttemptAt": "2026-11-17T18:00:00Z", "result": "success", "errorCode": null},
+    "metadata": {"returned": {"latitude": 60.43432, "longitude": 26.68783}, "analysisTime": "2026-11-17T17:00:00Z", "resultTime": "2026-11-17T17:10:00Z", "fetchedAt": "2026-11-17T18:00:00Z"},
+    "coverage": {"temperature": "2026-11-17T19:00:00Z", "windSpeed": "2026-11-17T19:00:00Z", "windGust": null, "windDirection": null, "weatherSymbol": null},
+    "points": [{"time": "2026-11-17T19:00:00Z", "temperature": 5, "windSpeed": 4, "windGust": null, "windDirection": null, "weatherSymbol": null}],
+    "source": {"name": "Ilmatieteen laitos", "dataset": "Edited-ennuste", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"}
+  },
+  "harmonie": {
+    "units": {"temperature": "degC", "windSpeed": "m/s", "windGust": "m/s", "windDirection": "deg", "weatherSymbol": "index"},
+    "status": "missing", "fetchError": true, "fetchErrorAt": "2026-11-17T20:00:00Z",
+    "attempt": {"lastAttemptAt": "2026-11-17T18:00:00Z", "result": "error", "errorCode": "source_error"},
+    "metadata": null,
+    "coverage": {"temperature": null, "windSpeed": null, "windGust": null, "windDirection": null, "weatherSymbol": null},
+    "points": [],
+    "source": {"name": "Ilmatieteen laitos", "dataset": "HARMONIE (MEPS) -pistesääennuste", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"}
+  }
 }
 ```

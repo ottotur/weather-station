@@ -82,6 +82,52 @@ func (c *Client) CottageForecast(ctx context.Context, now time.Time) (*weather.F
 	return parseCottageWeather(data, now, c.CottageLocation)
 }
 
+// CottageSourceForecast requests and validates one explicitly named forecast source.
+func (c *Client) CottageSourceForecast(ctx context.Context, now time.Time, source string) (*weather.Forecast, error) {
+	var query, parameters string
+	switch source {
+	case "edited":
+		query = "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage"
+		parameters = "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust"
+	case "harmonie":
+		query = "fmi::forecast::harmonie::surface::point::multipointcoverage"
+		parameters = "WindSpeedMS,WindDirection,WindGust"
+	default:
+		return nil, fmt.Errorf("unknown cottage forecast source %q", source)
+	}
+	u, err := url.Parse(c.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	start := now.UTC().Truncate(time.Hour)
+	q := url.Values{}
+	q.Set("service", "WFS")
+	q.Set("version", "2.0.0")
+	q.Set("request", "GetFeature")
+	q.Set("storedquery_id", query)
+	q.Set("latlon", c.CottageLocation.Key())
+	q.Set("parameters", parameters)
+	q.Set("timestep", "60")
+	q.Set("starttime", start.Format(time.RFC3339))
+	q.Set("endtime", start.Add(48*time.Hour).Format(time.RFC3339))
+	u.RawQuery = q.Encode()
+	data, err := c.fetch(ctx, u.String())
+	if err != nil {
+		return nil, err
+	}
+	return parseWeatherSource(data, now, c.CottageLocation, source)
+}
+
+// CottageSource adapts one FMI dataset to the independent weather service.
+type CottageSource struct {
+	Client *Client
+	Name   string
+}
+
+func (s CottageSource) CottageForecast(ctx context.Context, now time.Time) (*weather.Forecast, error) {
+	return s.Client.CottageSourceForecast(ctx, now, s.Name)
+}
+
 func (c *Client) fetch(ctx context.Context, rawURL string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
