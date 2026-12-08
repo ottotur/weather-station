@@ -334,6 +334,45 @@ test('nolla, sadeaukot ja erillinen kattavuus säilyvät tuulivalinnasta riippum
   }
 });
 
+test('kuluva sadeaukko säilyy kellon edetessä ja uudessa API-vastauksessa', async ({ page }) => {
+  const firstTime = '2026-12-08T12:59:50Z';
+  const gap = {
+    ...forecast.points[0], time: '2026-12-08T14:00:00Z',
+    temperature: null, weatherSymbol: null, windSpeed: null, windGust: null, windDirection: null, precipitation: null
+  };
+  const last = { ...forecast.points[0], time: '2026-12-08T15:00:00Z', precipitation: 0.3 };
+  const initial = {
+    ...forecast, serverTime: firstTime,
+    points: [{ ...forecast.points[0], time: '2026-12-08T13:00:00Z', precipitation: 0 }, gap, last]
+  };
+  const later = { ...initial, serverTime: '2026-12-08T13:00:50Z', points: [gap, last] };
+  const harmonie = { ...forecast, points: [{ ...forecast.points[0], time: gap.time, windSpeed: 9 }] };
+  await page.clock.install({ time: new Date(firstTime) });
+  await page.clock.pauseAt(new Date(firstTime));
+  let requests = 0;
+  await page.route('**/api/weather/cottage', route => {
+    requests++;
+    return route.fulfill({ json: { ...api(requests === 1 ? initial : later), harmonie } });
+  });
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const gapRow = section.locator('tbody tr').filter({
+    has: page.getByRole('rowheader', { name: '8.12. klo 16.00 UTC+2', exact: true })
+  });
+  const assertGap = async () => {
+    await expect(gapRow).toHaveCount(1);
+    await expect(gapRow.locator('td').last()).toHaveText('Puuttuu');
+    await expect(gapRow).toContainText('9');
+  };
+  await assertGap();
+  await page.clock.runFor(11_000);
+  expect(requests).toBe(1);
+  await assertGap();
+  await page.clock.runFor(50_000);
+  await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
+  await assertGap();
+});
+
 test('kuluva tuntisade säilyy loppuun ilman uutta onnistunutta vastausta', async ({ page }) => {
   const edited = {
     ...forecast, serverTime: '2026-12-08T11:59:50Z',

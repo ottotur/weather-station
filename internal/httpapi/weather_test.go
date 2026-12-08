@@ -339,6 +339,80 @@ func TestPrecipitationCoverageAfterGapAndOffHour(t *testing.T) {
 	}
 }
 
+func TestEditedGapSurvivesMovingWindow(t *testing.T) {
+	base := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	now := base.Add(30 * time.Minute)
+	rain, temp := 0.3, 5.0
+	f := &weather.Forecast{AnalysisTime: base.Add(-time.Hour), ResultTime: base, FetchedAt: base,
+		Points: []weather.Point{
+			{Time: base.Add(time.Hour), Temperature: &temp, Precipitation: &rain},
+			{Time: base.Add(3 * time.Hour), Temperature: &temp, Precipitation: &rain},
+		}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+	read := func() []map[string]any {
+		t.Helper()
+		w := httptest.NewRecorder()
+		api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		var response struct {
+			Edited struct {
+				Points []map[string]any `json:"points"`
+			} `json:"edited"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		return response.Edited.Points
+	}
+	for _, tc := range []struct {
+		name string
+		now  time.Time
+		want []string
+	}{
+		{"before gap", base.Add(30 * time.Minute), []string{"2026-12-08T13:00:00Z", "2026-12-08T14:00:00Z", "2026-12-08T15:00:00Z"}},
+		{"ongoing gap", base.Add(90 * time.Minute), []string{"2026-12-08T14:00:00Z", "2026-12-08T15:00:00Z"}},
+		{"gap expired", base.Add(2*time.Hour + time.Second), []string{"2026-12-08T15:00:00Z"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			now = tc.now
+			points := read()
+			if len(points) != len(tc.want) {
+				t.Fatalf("got points %v, want times %v", points, tc.want)
+			}
+			for i, want := range tc.want {
+				if points[i]["time"] != want {
+					t.Fatalf("point %d = %v, want %s", i, points[i], want)
+				}
+				if want == "2026-12-08T14:00:00Z" {
+					if value, ok := points[i]["precipitation"]; !ok || value != nil || points[i]["temperature"] != nil {
+						t.Fatalf("gap must remain missing: %v", points[i])
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestLeadingGapRequiresEarlierEditedPoint(t *testing.T) {
+	now := time.Date(2026, 12, 8, 13, 30, 0, 0, time.UTC)
+	f := &weather.Forecast{Points: []weather.Point{
+		{Time: time.Date(2026, 12, 8, 13, 0, 0, 0, time.UTC)},
+		{Time: time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)},
+	}}
+	edited, _ := weatherPoints(f, now, true)
+	harmonie, _ := weatherPoints(f, now, false)
+	if len(edited) != 2 || !edited[0].Time.Equal(time.Date(2026, 12, 8, 14, 0, 0, 0, time.UTC)) {
+		t.Fatalf("missing edited gap: %+v", edited)
+	}
+	if len(harmonie) != 1 || !harmonie[0].Time.Equal(f.Points[1].Time) {
+		t.Fatalf("HARMONIE behavior changed: %+v", harmonie)
+	}
+	edited, _ = weatherPoints(&weather.Forecast{Points: f.Points[1:]}, now, true)
+	if len(edited) != 1 || !edited[0].Time.Equal(f.Points[1].Time) {
+		t.Fatalf("gap invented before first source point: %+v", edited)
+	}
+}
+
 func TestCottageWeatherAPISourcesAreIndependent(t *testing.T) {
 	now := time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)
 	wind := 5.0

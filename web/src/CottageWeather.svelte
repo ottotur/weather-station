@@ -86,16 +86,15 @@
     return source.status;
   };
   const fetchError = (source: Source) => source.fetchError || currentTime >= Date.parse(source.fetchErrorAt);
-  const coverageText = (source: Source, field: Field | 'weatherSymbol') => {
-    const value = source.coverage[field];
+  const formatCoverage = (value: string | null | undefined) => {
     if (!value || !(Date.parse(value) >= currentTime)) return 'ei tulevia arvoja';
     return `viimeinen arvo ${formatTime(value)}${Date.parse(value) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}`;
   };
+  const coverageText = (source: Source, field: Field | 'weatherSymbol') => formatCoverage(source.coverage[field]);
   const rainCoverage = (source: Source) => {
     const times = source.points.filter(point => rainValue(point) !== null).map(point => Date.parse(point.time));
     if (!times.length) return 'ei tulevia arvoja';
-    const last = Math.max(...times);
-    return `viimeinen arvo ${formatTime(new Date(last).toISOString())}${last < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}`;
+    return formatCoverage(new Date(Math.max(...times)).toISOString());
   };
   const updateTime = () => {
     if (data) currentTime = Date.parse(data.serverTime) + Math.max(0, performance.now() - receivedAt);
