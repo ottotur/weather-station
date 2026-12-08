@@ -1,5 +1,10 @@
 schema: spec-driven
 
+rules:
+  tasks:
+    - Split implementation and verification into independently checkable tasks or explicit acceptance criteria; avoid grouping unrelated scenarios under one checkbox.
+    - For each changed behavior, identify the scenario and verification method, including expected values and missing or failure cases where applicable.
+
 # Project context (optional)
 # This is shown to AI when creating artifacts.
 # Add your tech stack, conventions, style guides, domain knowledge, etc.
