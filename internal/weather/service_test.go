@@ -78,6 +78,20 @@ func TestRefreshPreservesForecast(t *testing.T) {
 	}
 }
 
+func TestRefreshRejectsPrecipitationOnly(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	temp, rain := 2.0, 0.3
+	old := &Forecast{AnalysisTime: now.Add(-time.Hour), ResultTime: now.Add(-50 * time.Minute), FetchedAt: now.Add(-time.Minute), Points: []Point{{Time: now.Add(time.Hour), Temperature: &temp}}}
+	source := &testSource{value: &Forecast{AnalysisTime: now, Points: []Point{{Time: now.Add(time.Hour), Precipitation: &rain}}}}
+	store := &testStore{value: old}
+	s := NewService(source, store, func() time.Time { return now })
+	s.Refresh(context.Background())
+	got := s.Snapshot()
+	if got.Attempt.Result != "error" || got.Forecast == nil || !got.Forecast.AnalysisTime.Equal(old.AnalysisTime) || !got.Forecast.ResultTime.Equal(old.ResultTime) || !got.Forecast.FetchedAt.Equal(old.FetchedAt) || store.value != old {
+		t.Fatalf("precipitation-only refresh replaced old forecast: %+v", got)
+	}
+}
+
 func TestNoOverlappingRefresh(t *testing.T) {
 	source := &testSource{value: &Forecast{}, started: make(chan struct{}), release: make(chan struct{})}
 	s := NewService(source, &testStore{}, time.Now)

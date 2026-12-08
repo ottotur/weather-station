@@ -5,7 +5,7 @@
 - [x] 1.1 Tallenna rajattu Edited-sadenäyte testimökkipisteestä nykyisillä kentillä ja `Precipitation1h`-kentällä. Kirjaa tarkka pyyntö, UTC-hakuaika, näytteen kenttäviite, aikaleimojen rajat ja äärellisten arvojen saatavuus. Kirjaa hakuikkunan ja ennusteen osien rajoilta, ovatko sadearvojen ajat tasatunteja ja sisältääkö aineisto rivikohtaista kertymän kestoa.
 - [x] 1.2 Lisää sadekenttä vain Editedin nykyiseen hakuun. Tarkista FMI-pyyntötestillä, että Edited pyytää kuusi määriteltyä kenttää, HARMONIE edelleen vain kolme tuulikenttää ja molempien piste, UTC-hakuikkuna ja `timestep=60` säilyvät.
 - [x] 1.3 Jäsennä sade valinnaisena, nimettynä kenttänä. Testaa XML-näytteillä, että `0.3` ja `0` säilyvät ja puuttuva sarake, `NaN`, `+Inf`, `-Inf` ja negatiivinen sadearvo jättävät sateen puuttuvaksi muiden kelvollisten arvojen säilyessä. Testaa myös, että ristiriitainen kenttäviite aiheuttaa lähdevirheen.
-- [ ] 1.4 Säilytä Editedin nykyinen julkaisuehto. Testaa sääpalvelussa, että vain sadetta sisältävä vastaus hylätään ja viimeinen kelvollinen Edited-ennuste säilyy omilla lähdeajoillaan.
+- [x] 1.4 Säilytä Editedin nykyinen julkaisuehto. Testaa sääpalvelussa, että vain sadetta sisältävä vastaus hylätään ja viimeinen kelvollinen Edited-ennuste säilyy omilla lähdeajoillaan.
 - [ ] 1.5 Ohita täysin `NaN`-arvoinen Edited-rivi vasta rakenne- ja aikavalidoinnin jälkeen. Testaa, että kelvollinen `NaN`-rivi ei tuota ennustepistettä, mutta edellisen pisteen aikaleiman toistava tai sarjan aikarajan ylittävä `NaN`-rivi aiheuttaa lähdevirheen.
 
 ## 2. Välimuisti ja paikallinen rajapinta
