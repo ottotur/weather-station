@@ -4,9 +4,7 @@
 
   type Field = 'temperature' | 'windSpeed' | 'windGust' | 'windDirection';
   type Point = { time: string; weatherSymbol: number | null } & Record<Field, number | null>;
-  type Forecast = {
-    serverTime: string;
-    requested: { latitude: number; longitude: number };
+  type Source = {
     status: string;
     fetchError: boolean;
     fetchErrorAt: string;
@@ -15,6 +13,16 @@
     coverage: Record<Field | 'weatherSymbol', string | null>;
     points: Point[];
   };
+  type Forecast = {
+    schemaVersion: number;
+    serverTime: string;
+    requested: { latitude: number; longitude: number };
+    edited: Source;
+    harmonie: Source;
+  };
+  type SourceKey = 'edited' | 'harmonie';
+  type WindChoice = SourceKey | 'both';
+  const names: Record<SourceKey, string> = { edited: 'Edited', harmonie: 'HARMONIE' };
   const fields: { key: Field; name: string; unit: string }[] = [
     { key: 'temperature', name: 'Lämpötila', unit: '°C' },
     { key: 'windSpeed', name: 'Keskituuli', unit: 'm/s' },
@@ -33,15 +41,40 @@
   let currentTime = $state(0);
   let receivedAt = 0;
   let pending = false;
-  let visiblePoints: Point[] = $derived.by(() => data?.points.filter(point => Date.parse(point.time) >= currentTime) ?? []);
-  let displayStatus = $derived.by(() => {
-    if (!data) return 'missing';
-    if (data.status === 'fresh' && data.metadata && currentTime - Date.parse(data.metadata.analysisTime) > 12 * 3_600_000) return 'stale';
-    return data.status;
+  let choice: WindChoice = $state('both');
+  let visibleSources: SourceKey[] = $derived(choice === 'both' ? ['edited', 'harmonie'] : [choice]);
+  let rows = $derived.by(() => {
+    if (!data) return [];
+    const points = new Map<number, { time: string; edited?: Point; harmonie?: Point }>();
+    // Edited supplies temperature and symbols even when its wind is hidden.
+    for (const source of ['edited', ...visibleSources.filter(s => s !== 'edited')] as SourceKey[]) {
+      for (const point of data[source].points) {
+        const time = Date.parse(point.time);
+        if (time < currentTime || time > currentTime + 48 * 3_600_000) continue;
+        const row = points.get(time) ?? { time: point.time };
+        row[source] = point;
+        points.set(time, row);
+      }
+    }
+    const ordered = [...points.entries()].sort(([a], [b]) => a - b);
+    const result: { time: string; edited?: Point; harmonie?: Point }[] = [];
+    for (const [time, row] of ordered) {
+      if (result.length) {
+        for (let gap = Date.parse(result[result.length - 1].time) + 3_600_000; gap < time; gap += 3_600_000) {
+          result.push({ time: new Date(gap).toISOString() });
+        }
+      }
+      result.push(row);
+    }
+    return result;
   });
-  let fetchError = $derived.by(() => data !== null && (data.fetchError || currentTime >= Date.parse(data.fetchErrorAt)));
-  const coverageText = (field: Field | 'weatherSymbol') => {
-    const value = data?.coverage[field] ?? null;
+  const displayStatus = (source: Source) => {
+    if (source.status === 'fresh' && source.metadata && currentTime - Date.parse(source.metadata.analysisTime) > 12 * 3_600_000) return 'stale';
+    return source.status;
+  };
+  const fetchError = (source: Source) => source.fetchError || currentTime >= Date.parse(source.fetchErrorAt);
+  const coverageText = (source: Source, field: Field | 'weatherSymbol') => {
+    const value = source.coverage[field];
     if (!value || !(Date.parse(value) >= currentTime)) return 'ei tulevia arvoja';
     return `viimeinen arvo ${formatTime(value)}${Date.parse(value) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}`;
   };
@@ -69,6 +102,10 @@
     }
   }
   onMount(() => {
+    try {
+      const saved = localStorage.getItem('cottage-wind-source');
+      if (saved === 'edited' || saved === 'harmonie' || saved === 'both') choice = saved;
+    } catch { /* Storage is optional. */ }
     void refresh();
     const timer = window.setInterval(refresh, 60_000);
     const clock = window.setInterval(updateTime, 1_000);
@@ -76,6 +113,10 @@
     document.addEventListener('visibilitychange', visibility);
     return () => { clearInterval(timer); clearInterval(clock); document.removeEventListener('visibilitychange', visibility); };
   });
+  function setChoice(value: WindChoice) {
+    choice = value;
+    try { localStorage.setItem('cottage-wind-source', value); } catch { /* Storage is optional. */ }
+  }
 </script>
 
 <section aria-labelledby="cottage-weather-title">
@@ -84,34 +125,51 @@
   {#if loading}<p role="status">Ladataan sääennustetta…</p>{/if}
   {#if disconnected}<p role="status">Sääennusteen yhteys paikalliseen palvelimeen katkesi. Viimeksi saadun tiedon tuoreutta ei voi varmistaa.</p>{/if}
   {#if data}
-    <p>{disconnected ? 'Viimeksi saatu sääennuste' : ({ fresh: 'Tuore', stale: 'Vanhentunut', missing: 'Puuttuu', invalid: 'Virheellinen malliaika' }[displayStatus] ?? displayStatus)}</p>
-    {#if fetchError}<p>Sääennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
-    {#if data.attempt.errorCode === 'cache_durability_uncertain'}<p>Tallennuksen pysyvyys on epävarma.</p>{/if}
-    {#if data.metadata}<p>Mallin viiteaika {formatTime(data.metadata.analysisTime)}.</p>{/if}
-    {#if visiblePoints.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
+    <fieldset>
+      <legend>Tuuliennusteen lähde</legend>
+      {#each [{ value: 'edited', label: 'Edited' }, { value: 'harmonie', label: 'HARMONIE' }, { value: 'both', label: 'Molemmat' }] as option}
+        <label><input type="radio" name="wind-source" value={option.value} checked={choice === option.value} onchange={() => setChoice(option.value as WindChoice)} /> {option.label}</label>
+      {/each}
+    </fieldset>
+    {#each ['edited', 'harmonie'] as key}
+      {@const sourceKey = key as SourceKey}
+      {@const source = data[sourceKey]}
+      {@const status = displayStatus(source)}
+      <p>{names[sourceKey]}: {disconnected ? 'Viimeksi saatu sääennuste' : ({ fresh: 'Tuore', stale: 'Vanhentunut', missing: 'Puuttuu', invalid: 'Virheellinen malliaika' }[status] ?? status)}.
+        Viiteaika: {source.metadata ? formatTime(source.metadata.analysisTime) : 'Puuttuu'}.</p>
+      {#if fetchError(source)}<p>{names[sourceKey]}-ennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
+      {#if source.attempt.errorCode === 'cache_durability_uncertain'}<p>{names[sourceKey]}: tallennuksen pysyvyys on epävarma.</p>{/if}
+    {/each}
+    {#if rows.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
     <h3>Ennusteen kattavuus</h3>
     <p>Kattavuus voi olla alle 48 tuntia; puuttuvia arvoja tai tunteja ei arvioida.</p>
     <ul>
-      {#each fields as field}
-        <li>{field.name}: {coverageText(field.key)}</li>
+      <li>Edited Lämpötila: {coverageText(data.edited, 'temperature')}</li>
+      <li>Edited Säätila: {coverageText(data.edited, 'weatherSymbol')}</li>
+      {#each visibleSources as key}
+        {#each fields.filter(field => field.key !== 'temperature') as field}
+          <li>{names[key]} {field.name}: {coverageText(data[key], field.key)}</li>
+        {/each}
       {/each}
-      <li>Säätila: {coverageText('weatherSymbol')}</li>
     </ul>
-    {#if visiblePoints.length}
+    {#if rows.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users need to scroll the wide table -->
       <div class="table-scroll" role="region" aria-label="Sääennusteen tuntitaulukko" tabindex="0">
         <table>
           <caption>Sääennuste tunneittain · aika Suomessa</caption>
-          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th>{#each fields as field}<th scope="col">{field.name} ({field.unit})</th>{/each}</tr></thead>
+          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th><th scope="col">Lämpötila (°C)</th>{#each visibleSources as key}{#each fields.filter(field => field.key !== 'temperature') as field}<th scope="col">{names[key]} {field.name} ({field.unit})</th>{/each}{/each}</tr></thead>
           <tbody>
-            {#each visiblePoints as point}
-              <tr><th scope="row">{formatTime(point.time)}</th>
-                <td>{#if point.weatherSymbol != null && Object.hasOwn(weatherSymbols, point.weatherSymbol)}
-                  <img src={`/weather-symbols/${point.weatherSymbol}.svg`} alt="" width="32" height="32" />
-                  {weatherSymbols[point.weatherSymbol]}
+            {#each rows as row}
+              <tr><th scope="row">{formatTime(row.time)}</th>
+                <td>{#if row.edited?.weatherSymbol != null && Object.hasOwn(weatherSymbols, row.edited.weatherSymbol)}
+                  <img src={`/weather-symbols/${row.edited.weatherSymbol}.svg`} alt="" width="32" height="32" />
+                  {weatherSymbols[row.edited.weatherSymbol]}
                 {:else}Puuttuu{/if}</td>
-                {#each fields as field}
-                  <td>{valueText(point[field.key])}{#if field.key === 'windDirection' && point.windDirection === 180}{' etelästä'}{/if}</td>
+                <td>{valueText(row.edited?.temperature ?? null)}</td>
+                {#each visibleSources as key}
+                  {#each fields.filter(field => field.key !== 'temperature') as field}
+                    <td>{valueText(row[key]?.[field.key] ?? null)}{#if field.key === 'windDirection' && row[key]?.windDirection === 180}{' etelästä'}{/if}</td>
+                  {/each}
                 {/each}
               </tr>
             {/each}
@@ -120,8 +178,8 @@
       </div>
     {/if}
   {/if}
-  <p>Keskituuli ja suunta ovat tunnin keskiarvoja. Puuska on tunnin suurin kolmen sekunnin keskituuli.</p>
-  <p>Lähde: Ilmatieteen laitoksen avoin data — HARMONIE (MEPS) -pistesääennuste,
+  <p>Keskituuli ja suunta ovat tunnin keskiarvoja. Editedin puuska on tunnin suurin puuska; HARMONIEn puuska on tunnin suurin kolmen sekunnin keskituuli.</p>
+  <p>Lähde: Ilmatieteen laitoksen avoin data — Edited-ennuste ja HARMONIE (MEPS) -pistesääennuste,
     <a href="https://creativecommons.org/licenses/by/4.0/" aria-label="Sääennusteen lisenssi CC BY 4.0">CC BY 4.0</a>.</p>
 </section>
 

@@ -1,0 +1,131 @@
+package fmi
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"weather-station/internal/weather"
+)
+
+func TestCottageSourceForecast(t *testing.T) {
+	now := time.Date(2026, 12, 7, 23, 43, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		source, query, parameters string
+	}{
+		{"edited", "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage", "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust"},
+		{"harmonie", "fmi::forecast::harmonie::surface::point::multipointcoverage", "WindSpeedMS,WindDirection,WindGust"},
+	} {
+		t.Run(tc.source, func(t *testing.T) {
+			data, err := os.ReadFile("testdata/" + tc.source + ".xml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := NewClient("https://example.invalid/wfs")
+			c.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				q := r.URL.Query()
+				for key, want := range map[string]string{
+					"storedquery_id": tc.query, "parameters": tc.parameters,
+					"latlon": weather.DefaultCottageLocation().Key(), "timestep": "60",
+					"starttime": "2026-12-07T23:00:00Z", "endtime": "2026-12-09T23:00:00Z",
+				} {
+					if q.Get(key) != want {
+						t.Errorf("%s = %q, want %q", key, q.Get(key), want)
+					}
+				}
+				return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(string(data)))}, nil
+			})
+			f, err := c.CottageSourceForecast(context.Background(), now, tc.source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(f.Points) != 49 || f.Points[0].WindGust == nil || f.AnalysisTime.IsZero() || f.ResultTime.IsZero() {
+				t.Fatalf("incomplete forecast: %+v", f)
+			}
+			other := "edited"
+			if tc.source == other {
+				other = "harmonie"
+			}
+			if _, err := parseWeatherSource(data, now, c.CottageLocation, other); err == nil {
+				t.Fatal("wrong source accepted")
+			}
+			bad := strings.Replace(string(data), "param="+strings.Split(tc.parameters, ",")[0]+"&amp;language=eng", "param=Wrong&amp;language=eng", 1)
+			if bad == string(data) {
+				t.Fatal("field metadata missing")
+			}
+			if _, err := parseWeatherSource([]byte(bad), now, c.CottageLocation, tc.source); err == nil {
+				t.Fatal("contradictory field accepted")
+			}
+			badTime := strings.Replace(string(data), "<om:resultTime>", `<om:resultTime xlink:href="#missing-time">`, 1)
+			if _, err := parseWeatherSource([]byte(badTime), now, c.CottageLocation, tc.source); err == nil {
+				t.Fatal("contradictory time reference accepted")
+			}
+		})
+	}
+}
+
+func TestEditedPartialValuesAndSymbol(t *testing.T) {
+	data, err := os.ReadFile("testdata/edited.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 7, 23, 43, 0, 0, time.UTC)
+	sample := string(data)
+	transform := func(removeSymbol, symbolsOnly, missingGust bool) string {
+		s := sample
+		if removeSymbol {
+			field := `              <swe:field name="WeatherSymbol3"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WeatherSymbol3&amp;language=eng"/>`
+			if !strings.Contains(s, field) {
+				t.Fatal("symbol field missing")
+			}
+			s = strings.Replace(s, field+"\n", "", 1)
+		}
+		start := strings.Index(s, "<gml:doubleOrNilReasonTupleList>")
+		end := strings.Index(s, "</gml:doubleOrNilReasonTupleList>")
+		lines := strings.Split(s[start:end], "\n")
+		for i := 1; i < len(lines); i++ {
+			values := strings.Fields(lines[i])
+			if len(values) != 5 {
+				continue
+			}
+			if symbolsOnly {
+				values[0], values[2], values[3], values[4] = "NaN", "NaN", "NaN", "NaN"
+			}
+			if missingGust {
+				values[4] = "NaN"
+			}
+			if removeSymbol {
+				values = append(values[:1], values[2:]...)
+			}
+			lines[i] = strings.Join(values, " ")
+		}
+		return s[:start] + strings.Join(lines, "\n") + s[end:]
+	}
+	for _, tc := range []struct {
+		name string
+		data string
+	}{
+		{"missing symbol", transform(true, false, false)},
+		{"missing gust", transform(false, false, true)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, err := parseWeatherSource([]byte(tc.data), now, weather.DefaultCottageLocation(), "edited")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.name == "missing symbol" && (f.Points[1].WeatherSymbol != nil || f.Points[1].Temperature == nil) {
+				t.Fatal("missing symbol affected temperature")
+			}
+			if tc.name == "missing gust" && (f.Points[1].WindGust != nil || f.Points[1].WindSpeed == nil) {
+				t.Fatal("missing gust affected wind speed")
+			}
+		})
+	}
+	if _, err := parseWeatherSource([]byte(transform(false, true, false)), now, weather.DefaultCottageLocation(), "edited"); err == nil {
+		t.Fatal("symbol-only forecast accepted")
+	}
+}

@@ -124,11 +124,14 @@ func (s *Service) Snapshot() Snapshot {
 }
 
 func (s *Service) Refresh(ctx context.Context) {
+	s.refreshAt(ctx, s.now().UTC())
+}
+
+func (s *Service) refreshAt(ctx context.Context, now time.Time) {
 	if !s.refreshMu.TryLock() {
 		return
 	}
 	defer s.refreshMu.Unlock()
-	now := s.now().UTC()
 	forecast, sourceErr := s.source.CottageForecast(ctx, now)
 	if sourceErr == nil && !hasFutureValues(forecast, s.now().UTC()) {
 		sourceErr = errors.New("forecast has no current or future values")
@@ -157,6 +160,26 @@ func (s *Service) Refresh(ctx context.Context) {
 	if code == "" {
 		s.state.Forecast = clone(forecast)
 	}
+}
+
+// Pair runs the two independent source services from the same hourly clock.
+type Pair struct {
+	Edited   *Service
+	Harmonie *Service
+	Now      func() time.Time
+}
+
+func (p Pair) Refresh(ctx context.Context) {
+	now := p.Now().UTC()
+	go p.Edited.refreshAt(ctx, now)
+	go p.Harmonie.refreshAt(ctx, now)
+}
+
+func (p Pair) Run(ctx context.Context) {
+	go schedule(ctx, time.Hour, p.Refresh, func(d time.Duration) (<-chan time.Time, func()) {
+		ticker := time.NewTicker(d)
+		return ticker.C, ticker.Stop
+	})
 }
 
 func hasFutureValues(f *Forecast, now time.Time) bool {

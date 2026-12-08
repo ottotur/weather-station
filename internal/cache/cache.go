@@ -231,3 +231,72 @@ func (s Store) LoadCottageWeather() (*weather.Forecast, error) {
 	}
 	return f, nil
 }
+
+// CottageSourceStore isolates the caches and their source identities.
+type CottageSourceStore struct {
+	Store  Store
+	Source string
+}
+
+func (s CottageSourceStore) name() (string, error) {
+	switch s.Source {
+	case "edited", "harmonie":
+		return "cottage-weather-" + s.Source + ".json", nil
+	default:
+		return "", errors.New("unknown cottage weather source")
+	}
+}
+
+func (s CottageSourceStore) SaveCottageWeather(f *weather.Forecast) error {
+	name, err := s.name()
+	if err != nil {
+		return err
+	}
+	if err := s.validForecast(f); err != nil {
+		return err
+	}
+	return s.Store.write(name, envelope[*weather.Forecast]{Version: 1, Source: "FMI", Station: s.Store.cottageLocation().Key(), Parameter: "cottage-weather-" + s.Source, Data: f})
+}
+
+func (s CottageSourceStore) validForecast(f *weather.Forecast) error {
+	if err := validCottageWeather(f, s.Store.cottageLocation()); err != nil {
+		return err
+	}
+	if s.Source == "harmonie" {
+		for _, p := range f.Points {
+			if p.WindSpeed != nil || p.WindGust != nil || p.WindDirection != nil {
+				return nil
+			}
+		}
+		return errors.New("no cached HARMONIE wind values")
+	}
+	return nil
+}
+
+func clearNonWind(f *weather.Forecast) {
+	for i := range f.Points {
+		f.Points[i].Temperature = nil
+		f.Points[i].WeatherSymbol = nil
+	}
+}
+
+func (s CottageSourceStore) LoadCottageWeather() (*weather.Forecast, error) {
+	name, err := s.name()
+	if err != nil {
+		return nil, err
+	}
+	f, err := read[*weather.Forecast](s.Store, name, s.Store.cottageLocation().Key(), "cottage-weather-"+s.Source)
+	if errors.Is(err, os.ErrNotExist) && s.Source == "harmonie" {
+		f, err = s.Store.LoadCottageWeather()
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := s.validForecast(f); err != nil {
+		return nil, err
+	}
+	if s.Source == "harmonie" {
+		clearNonWind(f)
+	}
+	return f, nil
+}

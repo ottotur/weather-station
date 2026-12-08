@@ -66,12 +66,13 @@ func ForecastUnits() Units {
 type Field string
 
 const (
-	Temperature   Field = "Temperature"
-	WindSpeed     Field = "WindSpeedMS"
-	WindGust      Field = "WindGust"
-	WindDirection Field = "WindDirection"
-	WeatherSymbol Field = "WeatherSymbol3"
-	Precipitation Field = "Precipitation1h"
+	Temperature       Field = "Temperature"
+	WindSpeed         Field = "WindSpeedMS"
+	WindGust          Field = "WindGust"
+	HourlyMaximumGust Field = "HourlyMaximumGust"
+	WindDirection     Field = "WindDirection"
+	WeatherSymbol     Field = "WeatherSymbol3"
+	Precipitation     Field = "Precipitation1h"
 )
 
 // ValidValue validates source values; callers decide whether to reject or mark missing.
@@ -88,7 +89,7 @@ func ValidValue(field Field, value float64) bool {
 			return true
 		}
 		return false
-	case WindSpeed, WindGust:
+	case WindSpeed, WindGust, HourlyMaximumGust:
 		return value >= 0
 	case WindDirection:
 		return value >= 0 && value <= 360

@@ -2,7 +2,7 @@
 
 ## Why
 
-Testimökin tuntiennuste kertoo jo lämpötilan ja tuulen, mutta säätilaa ei voi nähdä yhdellä silmäyksellä. [Testimökkipisteen HARMONIE-näyte](../../../docs/feasibility/weather-wind.md#4-testimökkipisteen-ennustenäyte) sisältää dokumentoidun `WeatherSymbol3`-kentän, josta voidaan näyttää sekä säätilan teksti että kuvake.
+Testimökin tuntiennuste kertoo jo lämpötilan ja tuulen, mutta säätilaa ei voi nähdä yhdellä silmäyksellä. [Testimökkipisteen HARMONIE-näyte](../../../../docs/feasibility/weather-wind.md#4-testimökkipisteen-ennustenäyte) sisältää dokumentoidun `WeatherSymbol3`-kentän, josta voidaan näyttää sekä säätilan teksti että kuvake.
 
 ## What Changes
 
