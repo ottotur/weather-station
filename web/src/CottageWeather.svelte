@@ -56,7 +56,17 @@
         points.set(time, row);
       }
     }
-    return [...points.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+    const ordered = [...points.entries()].sort(([a], [b]) => a - b);
+    const result: { time: string; edited?: Point; harmonie?: Point }[] = [];
+    for (const [time, row] of ordered) {
+      if (result.length) {
+        for (let gap = Date.parse(result[result.length - 1].time) + 3_600_000; gap < time; gap += 3_600_000) {
+          result.push({ time: new Date(gap).toISOString() });
+        }
+      }
+      result.push(row);
+    }
+    return result;
   });
   const displayStatus = (source: Source) => {
     if (source.status === 'fresh' && source.metadata && currentTime - Date.parse(source.metadata.analysisTime) > 12 * 3_600_000) return 'stale';

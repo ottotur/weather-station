@@ -202,7 +202,7 @@ test('tuulisuureiden tilastojaksot selitetään', async ({ page }) => {
 
 test('tuulilähteen valinta säilyy ja vertailu kohdistuu UTC-hetkeen', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 768 });
-  const response = api(forecast);
+  const response = api({ ...forecast, points: [{ ...forecast.points[0], windGust: null }, forecast.points[1]] });
   const harmonie = {
     ...forecast, metadata: { ...forecast.metadata, analysisTime: '2026-10-24T18:00:00Z' },
     points: [
@@ -214,12 +214,14 @@ test('tuulilähteen valinta säilyy ja vertailu kohdistuu UTC-hetkeen', async ({
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
   await expect(section.getByLabel('Molemmat')).toBeChecked();
-  await expect(section.locator('p').filter({ hasText: /Edited: Tuore[\s\S]*Viiteaika/ })).toBeVisible();
-  await expect(section.locator('p').filter({ hasText: /HARMONIE: Tuore[\s\S]*Viiteaika/ })).toBeVisible();
+  await expect(section.locator('p').filter({ hasText: /Edited: Tuore/ })).toContainText('Viiteaika: 25.10. klo 00.00 UTC+3');
+  await expect(section.locator('p').filter({ hasText: /HARMONIE: Tuore/ })).toContainText('Viiteaika: 24.10. klo 21.00 UTC+3');
   const rows = section.locator('tbody tr');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('6,9');
   await expect(rows.nth(0)).toContainText('15');
+  await expect(rows.nth(0).locator('td').nth(3)).toHaveText('Puuttuu');
+  await expect(rows.nth(0).locator('td').nth(6)).toHaveText('15');
   await expect(rows.nth(1)).toContainText('UTC+2');
   await expect(rows.nth(1)).toContainText('Puuttuu');
   await expect(rows.nth(2)).toContainText('11');
@@ -232,6 +234,26 @@ test('tuulilähteen valinta säilyy ja vertailu kohdistuu UTC-hetkeen', async ({
   await expect(section.getByLabel('HARMONIE', { exact: true })).toBeChecked();
   await section.getByLabel('Edited', { exact: true }).check();
   await expect(section.getByRole('columnheader', { name: /HARMONIE Keskituuli/ })).toHaveCount(0);
+});
+
+test('erillisten lähdejaksojen väli säilyy puuttuvina UTC-tunteina', async ({ page }) => {
+  const edited = { ...forecast, points: [forecast.points[0]] };
+  const harmonie = { ...forecast, points: [{ ...forecast.points[0], time: '2026-10-25T04:00:00Z', windSpeed: 9 }] };
+  await page.setViewportSize({ width: 360, height: 768 });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: { ...api(edited), harmonie } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const rows = section.locator('tbody tr');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText('UTC+3');
+  await expect(rows.nth(1)).toContainText('UTC+2');
+  for (const index of [1, 2, 3]) {
+    await expect(rows.nth(index).locator('td')).toHaveCount(8);
+    await expect(rows.nth(index).locator('td').filter({ hasText: 'Puuttuu' })).toHaveCount(8);
+  }
+  await expect(rows.nth(4).locator('td').nth(5)).toHaveText('9');
+  await section.getByLabel('Edited', { exact: true }).check();
+  await expect(rows).toHaveCount(1);
 });
 
 test('puuttuvan lähteen viiteaikaa ei päätellä toisen lähteen ajoista', async ({ page }) => {
