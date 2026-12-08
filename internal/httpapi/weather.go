@@ -73,6 +73,8 @@ func weatherSource(snapshot weather.Snapshot, now time.Time, dataset string) any
 		}
 	}
 	if dataset == "Edited-ennuste" {
+		currentHourStart := now.UTC().Truncate(time.Hour)
+		windowEnd := now.Add(48 * time.Hour)
 		type editedPoint struct {
 			weather.Point
 			Precipitation *float64 `json:"precipitation"`
@@ -81,7 +83,10 @@ func weatherSource(snapshot weather.Snapshot, now time.Time, dataset string) any
 		var precipitationCoverage *time.Time
 		for _, p := range points {
 			rain := p.Precipitation
-			if !p.Time.Equal(p.Time.Truncate(time.Hour)) || p.Time.Add(-time.Hour).Before(now.UTC().Truncate(time.Hour)) || p.Time.After(now.Add(48*time.Hour)) {
+			isHourly := p.Time.Equal(p.Time.Truncate(time.Hour))
+			startsInWindow := !p.Time.Add(-time.Hour).Before(currentHourStart)
+			endsInWindow := !p.Time.After(windowEnd)
+			if !isHourly || !startsInWindow || !endsInWindow {
 				rain = nil
 			}
 			if rain != nil {

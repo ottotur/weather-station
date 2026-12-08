@@ -38,7 +38,13 @@
   const rainValue = (point: Point | undefined) => {
     if (!point || point.precipitation == null || !Number.isFinite(point.precipitation) || point.precipitation < 0) return null;
     const end = Date.parse(point.time);
-    if (!Number.isFinite(end) || end % 3_600_000 !== 0 || end - 3_600_000 < Math.floor(currentTime / 3_600_000) * 3_600_000 || end > currentTime + 48 * 3_600_000) return null;
+    const hour = 3_600_000;
+    const currentHourStart = Math.floor(currentTime / hour) * hour;
+    const windowEnd = currentTime + 48 * hour;
+    const isHourly = end % hour === 0;
+    const startsInWindow = end - hour >= currentHourStart;
+    const endsInWindow = end <= windowEnd;
+    if (!Number.isFinite(end) || !isHourly || !startsInWindow || !endsInWindow) return null;
     return point.precipitation;
   };
   const rainInterval = (value: string) => `${formatTime(new Date(Date.parse(value) - 3_600_000).toISOString())} – ${formatTime(value)}`;

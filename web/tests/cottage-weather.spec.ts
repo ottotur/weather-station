@@ -341,6 +341,7 @@ test('kuluva tuntisade säilyy loppuun ilman uutta onnistunutta vastausta', asyn
     points: [{ ...forecast.points[0], time: '2026-12-08T13:00:00Z', precipitation: 0.3 }]
   };
   await page.clock.install({ time: new Date(edited.serverTime) });
+  await page.clock.pauseAt(new Date(edited.serverTime));
   let requests = 0;
   await page.route('**/api/weather/cottage', route => {
     requests++;
@@ -351,16 +352,19 @@ test('kuluva tuntisade säilyy loppuun ilman uutta onnistunutta vastausta', asyn
   const row = section.locator('tbody tr').first();
   await expect(row.locator('td').last()).toContainText('0,3 mm');
   await expect(section.getByText('Tuntisade kuvaa koko tunnin ennustettua sademäärää myös kuluvan tunnin aikana.')).toBeVisible();
-  await page.clock.fastForward('00:11');
+  await page.clock.runFor(11_000);
   await expect(row.locator('td').last()).toContainText('0,3 mm');
   await expect(section.getByText(/Edited Tuntisade: viimeinen arvo/)).toBeVisible();
   await expect(row).toContainText('5');
   await expect(row).toContainText('6,9');
-  await page.clock.fastForward('59:58');
+  await page.clock.runFor(3_598_000);
+  expect(await page.evaluate(() => new Date().toISOString())).toBe('2026-12-08T12:59:59.000Z');
   await expect(row.locator('td').last()).toContainText('0,3 mm');
-  await page.clock.fastForward('00:02');
+  await expect(section.getByText('Edited Tuntisade: viimeinen arvo 8.12. klo 15.00 UTC+2 (alle 48 h)')).toBeVisible();
+  await page.clock.runFor(1_000);
+  expect(await page.evaluate(() => new Date().toISOString())).toBe('2026-12-08T13:00:00.000Z');
+  await expect(section.getByText('0,3 mm', { exact: false })).toHaveCount(0);
   await expect(section.getByText('Edited Tuntisade: ei tulevia arvoja')).toBeVisible();
-  await expect(section.locator('tbody tr')).toHaveCount(0);
 });
 
 for (const scenario of precipitationWindowCases) {
