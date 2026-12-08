@@ -270,8 +270,12 @@ func TestSharedPrecipitationWindowCases(t *testing.T) {
 				t.Fatal(err)
 			}
 			points := response.Edited.Points
-			if (len(points) == 1) != tc.PointVisible {
-				t.Fatalf("point visibility: %s", w.Body.String())
+			wantCount := 0
+			if tc.PointVisible {
+				wantCount = 1
+			}
+			if len(points) != wantCount {
+				t.Fatalf("got %d points, want %d: %s", len(points), wantCount, w.Body.String())
 			}
 			if tc.PointVisible {
 				value, exists := points[0]["precipitation"]
