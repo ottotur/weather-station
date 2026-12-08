@@ -2,25 +2,32 @@
 
 ## 1. Lähdeaineisto ja jäsennys
 
-- [ ] 1.1 Tallenna rajattu Edited-sadenäyte testimökkipisteestä nykyisillä kentillä ja `Precipitation1h`-kentällä. Kirjaa tarkka pyyntö, UTC-hakuaika ja näytteen kenttäviite, aikaleimojen rajat ja äärellisten arvojen saatavuus. Kirjaa, mitä reunoista ja ennusteen osien rajalta voi todeta näytteestä.
+- [ ] 1.1 Tallenna rajattu Edited-sadenäyte testimökkipisteestä nykyisillä kentillä ja `Precipitation1h`-kentällä. Kirjaa tarkka pyyntö, UTC-hakuaika, näytteen kenttäviite, aikaleimojen rajat ja äärellisten arvojen saatavuus. Kirjaa hakuikkunan ja ennusteen osien rajoilta, ovatko sadearvojen ajat tasatunteja ja sisältääkö aineisto rivikohtaista kertymän kestoa.
 - [ ] 1.2 Lisää sadekenttä vain Editedin nykyiseen hakuun. Tarkista FMI-pyyntötestillä, että Edited pyytää kuusi määriteltyä kenttää, HARMONIE edelleen vain kolme tuulikenttää ja molempien piste, UTC-hakuikkuna ja `timestep=60` säilyvät.
-- [ ] 1.3 Jäsennä sade valinnaisena, nimettynä kenttänä. Testaa XML-näytteillä, että `0.3` ja `0` säilyvät, puuttuva sarake, `NaN` ja negatiivinen sadearvo eivät tuota sademäärää ja rivin muut kelvolliset arvot jäävät käyttöön. Testaa, että kokonaan `NaN`-arvoista koostuva Edited-rivi ohitetaan ja ristiriitainen kenttäviite tai päällekkäinen aikaleima aiheuttaa lähdevirheen.
+- [ ] 1.3 Jäsennä sade valinnaisena, nimettynä kenttänä. Testaa XML-näytteillä, että `0.3` ja `0` säilyvät ja puuttuva sarake, `NaN`, `+Inf`, `-Inf` ja negatiivinen sadearvo jättävät sateen puuttuvaksi muiden kelvollisten arvojen säilyessä. Testaa myös, että ristiriitainen kenttäviite aiheuttaa lähdevirheen.
 - [ ] 1.4 Säilytä Editedin nykyinen julkaisuehto. Testaa sääpalvelussa, että vain sadetta sisältävä vastaus hylätään ja viimeinen kelvollinen Edited-ennuste säilyy omilla lähdeajoillaan.
+- [ ] 1.5 Ohita täysin `NaN`-arvoinen Edited-rivi vasta rakenne- ja aikavalidoinnin jälkeen. Testaa, että kelvollinen `NaN`-rivi ei tuota ennustepistettä, mutta edellisen pisteen aikaleiman toistava tai sarjan aikarajan ylittävä `NaN`-rivi aiheuttaa lähdevirheen.
 
 ## 2. Välimuisti ja paikallinen rajapinta
 
 - [ ] 2.1 Välitä valinnainen sadearvo sääpalvelun kopioinnin ja Edited-välimuistin kautta. Testaa uudelleenkäynnistyksessä, että `0` ja `0.3` palautuvat alkuperäisine aikoineen ja vanha Edited-tallenne ilman sadekenttää luetaan muiden arvojen osalta ennallaan.
-- [ ] 2.2 Lisää version 2 rajapintaan Editedin `precipitation`-arvo, `mm`-yksikkö ja kenttäkohtainen kattavuus. Testaa, että aito nolla on numero, puute ja yhteisen aukkorivin sade ovat `null`, sade ei lisää omia rivejä ja HARMONIE-vastaus säilyy ennallaan. Päivitä `docs/api.md` ja vertaa sen esimerkkiä testivastaukseen.
-- [ ] 2.3 Laske sateen kelpoisuus ja kattavuus koko tuntijaksosta. Testaa rajapinnassa, että klo 12.30 UTC jakso 12–13 jää pois ja 13–14 hyväksytään, täsmälleen ikkunan rajoille mahtuva tunti hyväksytään, tiedossa oleva vajaa jakso jää pois ja lämpötila näkyy sateen rajauksesta riippumatta. Tarkista, että kelvollinen nolla voi päättää sateen kattavuuden ja ilman hyväksyttyjä tunteja kattavuus on `null`.
+- [ ] 2.2 Lisää version 2 rajapintaan Editedin `precipitation`-arvo, `mm`-yksikkö ja kenttäkohtainen kattavuus. Tarkista, että UTC-aikaleimalla `2026-12-08T00:00:00Z` palautuu numero `0.3` ja yksikkö `mm` sekä että aito nolla on numero, puute ja yhteisen aukkorivin sade ovat `null`, sade ei lisää omia rivejä ja HARMONIE-vastaus säilyy ennallaan. Päivitä `docs/api.md` ja vertaa sen esimerkkiä testivastaukseen.
+- [ ] 2.3 Laske sateen kelpoisuus ja kattavuus koko tuntijaksosta. Testaa rajapinnassa, että klo 12.30 UTC jakso 12–13 jää pois ja 13–14 hyväksytään. Testaa tasan ikkunan alussa alkava, tasan +48 h kohdalla päättyvä ja +48 h rajan ylittävä tunti. Siirrä palvelinkelloa käyttämällä samaa tallennettua ennustetta ilman FMI-hakua: varmista, että viimeisen hyväksytyn jakson alun ohitus muuttaa sateen ja sen kattavuuden `null`-arvoiksi, vaikka lämpötila vielä näkyy. Tarkista myös, että kelvollinen nolla voi päättää sateen kattavuuden.
+- [ ] 2.4 Testaa tuntiaskeleen ja lyhyemmän kattavuuden säännöt UTC-testiaineistolla: tasatunnille klo 15.00 päättyvä `0.3` hyväksytään, vaikka klo 14.00:n lähderivi puuttuu. Klo 15.30 päättyvä sadearvo on `null`; sateen kattavuus päättyy klo 15.00 ja lämpötilan klo 18.00.
 
 ## 3. Tuntinäkymä
 
-- [ ] 3.1 Näytä Editedin sade ja sen paikallinen tuntiväli nykyisessä säätaulukossa. Testaa selaimessa, että `2026-12-08T00:00:00Z` ja `0.3` näkyvät Suomessa 8.12. klo 01–02 ja `0,3 mm`, ja että syksyn samannimiset kellonajat erotetaan UTC-siirtymillä.
-- [ ] 3.2 Näytä sateen aito nolla, kenttäkohtainen puute, kokonaan puuttuva tunti ja lyhyempi kattavuus. Testaa selaimessa, että `0 mm` erottuu puutteesta, HARMONIEn tuulirivi ei täytä sadeaukkoa ja sateen arvo, kattavuus ja Editedin lähdetila säilyvät tuulivalintaa vaihdettaessa. Tarkista lisäksi taulukon käytettävyys mobiilileveydellä.
+- [ ] 3.1 Näytä Editedin sade ja paikallinen tuntiväli. Testaa, että UTC-aikaleima `2026-12-08T00:00:00Z` ja arvo `0.3` näkyvät Suomessa 8.12. klo 01–02 ja `0,3 mm`; että `2026-12-07T22:00:00Z` näkyy välillä 7.12. klo 23–8.12. klo 00; ja että syksyn samannimiset kellonajat erotetaan UTC-siirtymillä.
+- [ ] 3.2 Testaa selaimessa nolla, kenttäkohtainen sadepuute ja kokonaan puuttuva tunti: `0 mm` erottuu puutteesta eikä HARMONIEn tuulirivi täytä sadeaukkoa. Tarkista tuulivalintoja vaihdettaessa, että Editedin sadearvo ja lähdetila säilyvät, ja testiaineiston viimeiset kattavuusajat ovat sateelle klo 15.00 ja lämpötilalle klo 18.00.
+- [ ] 3.3 Testaa selaimen kellon eteneminen ilman uutta onnistunutta vastausta. Kun viimeisen hyväksytyn sadejakson alku ohitetaan, tarkista, että sademäärä poistuu ja sateen kattavuus ilmoittaa tulevien arvojen puuttuvan, mutta saman rivin lämpötila ja tuuli näkyvät jakson loppuun asti.
+- [ ] 3.4 Testaa version 2 vastaus ilman sadekenttiä: sateen arvo ja kattavuus näkyvät puuttuvina, mutta testin lämpötila ja tuuli näkyvät oikein.
+- [ ] 3.5 Testaa tuntisadetaulukon mobiiliesitys: uusi sarake on luettavissa olemassa olevan taulukon vieritysalueella ilman sivun vaakavieritystä.
 
 ## 4. Koko ketjun tarkistus
 
-- [ ] 4.1 Laajenna kehityskoneen FMI-valepalvelimeen perustuvaa koko ketjun testiä: Editedin nolla, sadekertymä ja aukko näkyvät selaimessa, ja Editedin hakuvirheessä viimeinen kelvollinen ennuste ja häiriötila näkyvät samalla kun HARMONIE ja vedenkorkeus toimivat. Aja `openspec validate --all --strict --no-interactive`, `go test -race ./...`, `go vet ./...` sekä `web`-hakemistossa `npm run check`, `npm run build` ja `npm test`.
+- [ ] 4.1 Testaa koko ketju FMI-valepalvelimella: Editedistä tulevat `0 mm`, `0,3 mm` ja sadeaukko näkyvät selaimessa oikeilla tunneilla.
+- [ ] 4.2 Testaa koko ketjussa erikseen Editedin hakuvirhe ja vain sadetta sisältävän Edited-vastauksen hylkäys. Varmista kummassakin Editedin häiriötila sekä viimeisen kelvollisen sademäärän `0,3 mm`, sen kattavuusajan ja alkuperäisen viiteajan säilyminen. Aseta HARMONIEn tuulelle ja vedenkorkeudelle tunnetut uudet arvot ja tarkista niiden näkyminen.
+- [ ] 4.3 Aja `openspec validate --all --strict --no-interactive`, `go test -race ./...`, `go vet ./...` sekä `web`-hakemistossa `npm run check`, `npm run build` ja `npm test`. Kirjaa tulokset.
 
 ## Workflow follow-up
 
