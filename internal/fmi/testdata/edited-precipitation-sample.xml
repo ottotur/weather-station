@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wfs:FeatureCollection
+    timeStamp="2026-12-08T15:00:36Z"
+    numberMatched="1"
+    numberReturned="1"
+    xmlns:wfs="http://www.opengis.net/wfs/2.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:om="http://www.opengis.net/om/2.0"
+    xmlns:omso="http://inspire.ec.europa.eu/schemas/omso/3.0"
+    xmlns:ompr="http://inspire.ec.europa.eu/schemas/ompr/3.0"
+    xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:gmd="http://www.isotc211.org/2005/gmd"
+    xmlns:gco="http://www.isotc211.org/2005/gco"
+    xmlns:swe="http://www.opengis.net/swe/2.0"
+    xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0"
+    xmlns:sam="http://www.opengis.net/sampling/2.0"
+    xmlns:sams="http://www.opengis.net/samplingSpatial/2.0"
+    xmlns:target="http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1"
+    xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd
+    http://www.opengis.net/gmlcov/1.0 http://schemas.opengis.net/gmlcov/1.0/gmlcovAll.xsd
+    http://www.opengis.net/sampling/2.0 http://schemas.opengis.net/sampling/2.0/samplingFeature.xsd
+    http://www.opengis.net/samplingSpatial/2.0 http://schemas.opengis.net/samplingSpatial/2.0/spatialSamplingFeature.xsd
+    http://www.opengis.net/swe/2.0 http://schemas.opengis.net/sweCommon/2.0/swe.xsd
+    http://inspire.ec.europa.eu/schemas/omso/3.0 https://inspire.ec.europa.eu/schemas/omso/3.0/SpecialisedObservations.xsd
+    http://inspire.ec.europa.eu/schemas/ompr/3.0 https://inspire.ec.europa.eu/schemas/ompr/3.0/Processes.xsd
+    http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1 https://xml.fmi.fi/schema/om/atmosphericfeatures/1.1/atmosphericfeatures.xsd">
+
+    <wfs:member>
+        <omso:GridSeriesObservation gml:id="WFS-oSydVFSOFCglbyf6nVfBCqPxKj6JTowpombbpdOs2_llx4efR06y5NPTLkdOu.XD00ZeTp1zx4d2TTuw9tOF064b9O7o6dbeuzpp4b9O7pj39svLDnywtLFlz6d1TTty2qv4Vihw30hMbHy51qRaFOO6dNGTVwzsu7JU07ctqr.FYqcN9ITgzad2Sdlw8svPpWw7NOSQzM.Xfpyc6zHDRo2Zt3Rry.e._lkv7.2Xl35aemHFsyxNLZl7ZdlTzwy1MzZvx4dmWtTNpvxpK7r0zOGttw.Imnn0w7seWlauhAa23Tz56d2epl8dKxp2Gcytu_Jl2VvcMOy_z14d2TTuw9tOFlcMPLDtrWqZdvDLyw9OvLLW5Xy4emjLyp.duLfsZ1rV9O7JT4ZcuSbTrar6d2SJp5ZcfTTv3VxSN_Xls8zcPjTt67Y_Xn0reocsuPTw09MPTTv3MdDc59N_LLk49cvLzf05KzRM23S6dZt_LLjw8.jp1lyaemXI6dd8uHpoy8nTrnjw7smndh7acLp1w36d3R0629dnTTw36d3THv7ZeWHPlaHTTty0.mXhPyE0Omnbltb92WsarUhg">
+	                 <om:phenomenonTime>
+                <gml:TimePeriod gml:id="time-interval-1-1">
+                    <gml:beginPosition>2026-12-08T15:00:00Z</gml:beginPosition>
+                    <gml:endPosition>2026-12-10T15:00:00Z</gml:endPosition>
+                </gml:TimePeriod>
+            </om:phenomenonTime>
+            <om:resultTime>
+                <gml:TimeInstant gml:id="time-1-1">
+                    <gml:timePosition>2026-12-08T14:44:44Z</gml:timePosition>
+                </gml:TimeInstant>
+            </om:resultTime>
+
+	    <om:procedure xlink:href="http://xml.fmi.fi/inspire/process/pal_skandinavia"/>
+            <om:parameter>
+                <om:NamedValue>
+                    <om:name xlink:href="http://xml.fmi.fi/inspire/process/pal_skandinavia"/>
+                    <om:value>
+                        <gml:TimeInstant gml:id="analysis-time-1-1">
+                            <gml:timePosition>2026-12-08T14:40:00Z</gml:timePosition>
+                        </gml:TimeInstant>
+                    </om:value>
+                </om:NamedValue>
+            </om:parameter>
+            <om:observedProperty  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h&amp;language=eng"/>
+	                <om:featureOfInterest>
+                <sams:SF_SpatialSamplingFeature gml:id="enn-s-1-1-">
+          <sam:sampledFeature>
+		<target:LocationCollection gml:id="sampled-target-1-1">
+		    <target:member>
+		    <target:Location gml:id="forloc-geoid-844637-pos">
+		        <gml:identifier codeSpace="http://xml.fmi.fi/namespace/stationcode/geoid">844637</gml:identifier>
+			<gml:name codeSpace="http://xml.fmi.fi/namespace/locationcode/name">Källarbottnen</gml:name>
+			<gml:name codeSpace="http://xml.fmi.fi/namespace/locationcode/geoid">844637</gml:name>
+			<target:representativePoint xlink:href="#point-844637"/>
+			<target:country codeSpace="http://xml.fmi.fi/namespace/location/country">Finland</target:country>
+			<target:timezone>Europe/Helsinki</target:timezone>
+			<target:region codeSpace="http://xml.fmi.fi/namespace/location/region">Pyhtää</target:region>	   			
+		    </target:Location></target:member>
+		</target:LocationCollection>
+ 	   </sam:sampledFeature>
+                <sams:shape>
+                    <gml:MultiPoint gml:id="sf-1-1-">
+                        <gml:pointMembers>	
+                           <gml:Point gml:id="point-844637" srsName="http://www.opengis.net/def/crs/EPSG/0/4258" srsDimension="2">
+                               <gml:name>Källarbottnen</gml:name>
+                               <gml:pos>60.43432 26.68783 </gml:pos>
+                           </gml:Point>
+                        </gml:pointMembers>
+                    </gml:MultiPoint>
+                </sams:shape>
+            </sams:SF_SpatialSamplingFeature>
+        </om:featureOfInterest>
+              <om:result>
+        <gmlcov:MultiPointCoverage gml:id="mpcv-1-1">
+          <gml:domainSet>
+            <gmlcov:SimpleMultiPoint gml:id="mp-1-1" srsName="http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4258&amp;time=unixtime" srsDimension="3">
+              <gmlcov:positions>
+                60.43432 26.68783  1796742000
+                60.43432 26.68783  1796745600
+                60.43432 26.68783  1796749200
+                60.43432 26.68783  1796752800
+                60.43432 26.68783  1796756400
+                60.43432 26.68783  1796760000
+                60.43432 26.68783  1796763600
+                60.43432 26.68783  1796767200
+                60.43432 26.68783  1796770800
+                60.43432 26.68783  1796774400
+                60.43432 26.68783  1796778000
+                60.43432 26.68783  1796781600
+                60.43432 26.68783  1796785200
+                60.43432 26.68783  1796788800
+                60.43432 26.68783  1796792400
+                60.43432 26.68783  1796796000
+                60.43432 26.68783  1796799600
+                60.43432 26.68783  1796803200
+                60.43432 26.68783  1796806800
+                60.43432 26.68783  1796810400
+                60.43432 26.68783  1796814000
+                60.43432 26.68783  1796817600
+                60.43432 26.68783  1796821200
+                60.43432 26.68783  1796824800
+                60.43432 26.68783  1796828400
+                60.43432 26.68783  1796832000
+                60.43432 26.68783  1796835600
+                60.43432 26.68783  1796839200
+                60.43432 26.68783  1796842800
+                60.43432 26.68783  1796846400
+                60.43432 26.68783  1796850000
+                60.43432 26.68783  1796853600
+                60.43432 26.68783  1796857200
+                60.43432 26.68783  1796860800
+                60.43432 26.68783  1796864400
+                60.43432 26.68783  1796868000
+                60.43432 26.68783  1796871600
+                60.43432 26.68783  1796875200
+                60.43432 26.68783  1796878800
+                60.43432 26.68783  1796882400
+                60.43432 26.68783  1796886000
+                60.43432 26.68783  1796889600
+                60.43432 26.68783  1796893200
+                60.43432 26.68783  1796896800
+                60.43432 26.68783  1796900400
+                60.43432 26.68783  1796904000
+                60.43432 26.68783  1796907600
+                60.43432 26.68783  1796911200
+                60.43432 26.68783  1796914800
+                </gmlcov:positions>
+            </gmlcov:SimpleMultiPoint>
+          </gml:domainSet>
+          <gml:rangeSet>
+            <gml:DataBlock>
+              <gml:rangeParameters/>
+              <gml:doubleOrNilReasonTupleList>
+                -0.02 3.0 3.5 310.0 7.3 0.0 
+                -0.01 51.0 3.3 311.0 7.3 0.065 
+                0.19 51.0 4.1 341.0 8.3 0.07 
+                0.37 3.0 5.1 348.0 10.3 0.0 
+                0.28 3.0 4.9 349.0 9.9 0.0 
+                0.4 3.0 5.2 358.0 10.7 0.0 
+                0.45 3.0 5.2 356.0 10.7 0.0 
+                0.35 3.0 5.4 2.0 10.9 0.0 
+                0.29 3.0 5.3 349.0 10.6 0.0 
+                -0.2 3.0 5.1 352.0 10.2 0.0 
+                -0.29 3.0 5.4 354.0 10.6 0.0 
+                -0.37 3.0 5.2 0.0 10.7 0.0 
+                -0.55 3.0 5.3 0.0 10.4 0.0 
+                -0.96 3.0 5.2 4.0 10.4 0.0 
+                -1.28 3.0 5.0 6.0 10.3 0.0 
+                -1.94 3.0 4.8 10.0 10.0 0.0 
+                -1.68 3.0 4.5 16.0 9.6 0.0 
+                -1.95 2.0 4.4 15.0 9.1 0.0 
+                -1.9 2.0 4.0 10.0 8.6 0.0 
+                -1.42 3.0 3.8 5.0 7.9 0.0 
+                -1.82 3.0 3.6 1.0 7.8 0.0 
+                -1.79 3.0 3.2 3.0 7.2 0.0 
+                -1.99 3.0 2.7 6.0 6.5 0.0 
+                -2.42 2.0 1.8 351.0 5.4 0.0 
+                -2.91 2.0 1.6 328.0 3.7 0.0 
+                -3.35 2.0 1.6 308.0 3.5 0.0 
+                -3.74 2.0 1.3 318.0 3.3 0.0 
+                -3.94 2.0 1.3 332.0 2.8 0.0 
+                -3.85 1.0 1.3 348.0 2.8 0.0 
+                -4.19 2.0 1.4 342.0 2.7 0.0 
+                -4.46 2.0 1.1 339.0 2.6 0.0 
+                -4.9 2.0 1.2 12.0 2.6 0.0 
+                -4.46 2.0 1.1 22.0 2.4 0.0 
+                -4.35 3.0 1.3 43.0 2.7 0.0 
+                -3.91 3.0 2.0 62.0 3.7 0.0 
+                -2.99 3.0 2.5 62.0 4.6 0.0 
+                -2.06 3.0 3.0 154.0 5.5 0.0 
+                -1.62 3.0 3.7 154.0 7.0 0.0 
+                -1.18 3.0 4.5 154.0 8.4 0.0 
+                -0.74 3.0 5.3 186.0 9.8 0.0 
+                -0.92 3.0 5.5 186.0 10.3 0.0 
+                -1.11 3.0 5.6 186.0 10.8 0.0 
+                -1.3 3.0 5.8 173.0 11.3 0.0 
+                -1.22 3.0 5.8 173.0 11.5 0.0 
+                -1.15 3.0 5.9 173.0 11.7 0.0 
+                -1.08 3.0 5.9 154.0 11.9 0.0 
+                -1.23 3.0 6.1 154.0 12.4 0.0 
+                -1.37 3.0 6.3 154.0 12.8 0.0 
+                -1.52 3.0 6.5 143.0 13.3 0.0 
+                </gml:doubleOrNilReasonTupleList>
+            </gml:DataBlock>
+          </gml:rangeSet>
+          <gml:coverageFunction>
+            <gml:CoverageMappingRule>
+              <gml:ruleDefinition>Linear</gml:ruleDefinition>
+            </gml:CoverageMappingRule>
+          </gml:coverageFunction>
+          <gmlcov:rangeType>
+            <swe:DataRecord>
+              <swe:field name="Temperature"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Temperature&amp;language=eng"/>
+              <swe:field name="WeatherSymbol3"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WeatherSymbol3&amp;language=eng"/>
+              <swe:field name="WindSpeedMS"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WindSpeedMS&amp;language=eng"/>
+              <swe:field name="WindDirection"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WindDirection&amp;language=eng"/>
+              <swe:field name="HourlyMaximumGust"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=HourlyMaximumGust&amp;language=eng"/>
+              <swe:field name="Precipitation1h"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Precipitation1h&amp;language=eng"/>
+              </swe:DataRecord>
+          </gmlcov:rangeType>
+        </gmlcov:MultiPointCoverage>
+      </om:result>
+
+        </omso:GridSeriesObservation>
+    </wfs:member>
+  
+</wfs:FeatureCollection>

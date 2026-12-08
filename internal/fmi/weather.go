@@ -443,7 +443,7 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 		if err != nil || seen[name] {
 			return nil, errors.New("invalid or duplicate field")
 		}
-		if source == "edited" && name != "Temperature" && name != "WeatherSymbol3" && name != "WindSpeedMS" && name != "WindDirection" && name != "HourlyMaximumGust" {
+		if source == "edited" && name != "Temperature" && name != "WeatherSymbol3" && name != "WindSpeedMS" && name != "WindDirection" && name != "HourlyMaximumGust" && name != "Precipitation1h" {
 			return nil, errors.New("unexpected edited field")
 		}
 		if source == "harmonie" && name != "WindSpeedMS" && name != "WindDirection" && name != "WindGust" {
@@ -525,6 +525,8 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 				point.WindGust = value
 			case "WindDirection":
 				point.WindDirection = value
+			case "Precipitation1h":
+				point.Precipitation = value
 			case "WeatherSymbol3":
 				if value != nil {
 					symbol := int(*value)
