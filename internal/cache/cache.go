@@ -252,10 +252,25 @@ func (s CottageSourceStore) SaveCottageWeather(f *weather.Forecast) error {
 	if err != nil {
 		return err
 	}
-	if err := validCottageWeather(f, s.Store.cottageLocation()); err != nil {
+	if err := s.validForecast(f); err != nil {
 		return err
 	}
 	return s.Store.write(name, envelope[*weather.Forecast]{Version: 1, Source: "FMI", Station: s.Store.cottageLocation().Key(), Parameter: "cottage-weather-" + s.Source, Data: f})
+}
+
+func (s CottageSourceStore) validForecast(f *weather.Forecast) error {
+	if err := validCottageWeather(f, s.Store.cottageLocation()); err != nil {
+		return err
+	}
+	if s.Source == "harmonie" {
+		for _, p := range f.Points {
+			if p.WindSpeed != nil || p.WindGust != nil || p.WindDirection != nil {
+				return nil
+			}
+		}
+		return errors.New("no cached HARMONIE wind values")
+	}
+	return nil
 }
 
 func clearNonWind(f *weather.Forecast) {
@@ -273,15 +288,11 @@ func (s CottageSourceStore) LoadCottageWeather() (*weather.Forecast, error) {
 	f, err := read[*weather.Forecast](s.Store, name, s.Store.cottageLocation().Key(), "cottage-weather-"+s.Source)
 	if errors.Is(err, os.ErrNotExist) && s.Source == "harmonie" {
 		f, err = s.Store.LoadCottageWeather()
-		if err == nil {
-			// Only the wind fields belong to the legacy HARMONIE forecast.
-			clearNonWind(f)
-		}
 	}
 	if err != nil {
 		return nil, err
 	}
-	if err := validCottageWeather(f, s.Store.cottageLocation()); err != nil {
+	if err := s.validForecast(f); err != nil {
 		return nil, err
 	}
 	if s.Source == "harmonie" {
