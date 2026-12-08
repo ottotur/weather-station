@@ -60,6 +60,10 @@ func TestCottageSourceForecast(t *testing.T) {
 			if _, err := parseWeatherSource([]byte(bad), now, c.CottageLocation, tc.source); err == nil {
 				t.Fatal("contradictory field accepted")
 			}
+			badTime := strings.Replace(string(data), "<om:resultTime>", `<om:resultTime xlink:href="#missing-time">`, 1)
+			if _, err := parseWeatherSource([]byte(badTime), now, c.CottageLocation, tc.source); err == nil {
+				t.Fatal("contradictory time reference accepted")
+			}
 		})
 	}
 }

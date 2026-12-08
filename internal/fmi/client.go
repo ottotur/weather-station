@@ -118,6 +118,16 @@ func (c *Client) CottageSourceForecast(ctx context.Context, now time.Time, sourc
 	return parseWeatherSource(data, now, c.CottageLocation, source)
 }
 
+// CottageSource adapts one FMI dataset to the independent weather service.
+type CottageSource struct {
+	Client *Client
+	Name   string
+}
+
+func (s CottageSource) CottageForecast(ctx context.Context, now time.Time) (*weather.Forecast, error) {
+	return s.Client.CottageSourceForecast(ctx, now, s.Name)
+}
+
 func (c *Client) fetch(ctx context.Context, rawURL string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
