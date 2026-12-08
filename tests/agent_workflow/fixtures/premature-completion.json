@@ -1,0 +1,8 @@
+{
+  "apply": {
+    "state": "ready",
+    "taskTrackingConfigured": true,
+    "progress": {"total": 6, "complete": 1, "remaining": 5}
+  },
+  "outcome": "paused"
+}
