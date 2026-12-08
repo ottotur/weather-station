@@ -359,11 +359,19 @@ test('kuluva sadeaukko säilyy kellon edetessä ja uudessa API-vastauksessa', as
   const gapRow = section.locator('tbody tr').filter({
     has: page.getByRole('rowheader', { name: '8.12. klo 16.00 UTC+2', exact: true })
   });
+  const laterRow = section.locator('tbody tr').filter({
+    has: page.getByRole('rowheader', { name: '8.12. klo 17.00 UTC+2', exact: true })
+  });
   const assertGap = async () => {
     await expect(gapRow).toHaveCount(1);
     await expect(gapRow.locator('td').last()).toHaveText('Puuttuu');
-    await expect(gapRow).toContainText('9');
+    await expect(laterRow.locator('td').last()).toContainText('0,3 mm');
+    await expect(section.getByText('Edited Tuntisade: viimeinen arvo 8.12. klo 17.00 UTC+2 (alle 48 h)')).toBeVisible();
   };
+  await assertGap();
+  await expect(gapRow).toContainText('9');
+  await section.getByLabel('Edited', { exact: true }).check();
+  await expect(section.getByRole('columnheader', { name: /HARMONIE Keskituuli/ })).toHaveCount(0);
   await assertGap();
   await page.clock.runFor(11_000);
   expect(requests).toBe(1);
