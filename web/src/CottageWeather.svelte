@@ -38,7 +38,7 @@
   const rainValue = (point: Point | undefined) => {
     if (!point || point.precipitation == null || !Number.isFinite(point.precipitation) || point.precipitation < 0) return null;
     const end = Date.parse(point.time);
-    if (!Number.isFinite(end) || end % 3_600_000 !== 0 || end - 3_600_000 < currentTime || end > currentTime + 48 * 3_600_000) return null;
+    if (!Number.isFinite(end) || end % 3_600_000 !== 0 || end - 3_600_000 < Math.floor(currentTime / 3_600_000) * 3_600_000 || end > currentTime + 48 * 3_600_000) return null;
     return point.precipitation;
   };
   const rainInterval = (value: string) => `${formatTime(new Date(Date.parse(value) - 3_600_000).toISOString())} – ${formatTime(value)}`;
@@ -156,6 +156,7 @@
     {#if rows.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
     <h3>Ennusteen kattavuus</h3>
     <p>Kattavuus voi olla alle 48 tuntia; puuttuvia arvoja tai tunteja ei arvioida.</p>
+    <p>Tuntisade kuvaa koko tunnin ennustettua sademäärää myös kuluvan tunnin aikana.</p>
     <ul>
       <li>Edited Lämpötila: {coverageText(data.edited, 'temperature')}</li>
       <li>Edited Säätila: {coverageText(data.edited, 'weatherSymbol')}</li>

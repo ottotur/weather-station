@@ -32,7 +32,7 @@ Ei uusia kyvykkyyksiä.
 - **Aikaväli:** Editedin UTC-aikaleima päättää edeltävän tunnin. Esimerkiksi `2026-12-08T00:00:00Z` kuuluu jaksolle 7.12. klo 23–8.12. klo 00 UTC, eli 8.12. klo 01–02 Suomen ajassa.
 - **Yksikkö:** Täyden tunnin sadearvo välitetään millimetreinä ilman kerrointa (`0.3` → `0,3 mm`).
 - **Puuttuvat:** `0` säilyy nollana. Puuttuva tai `NaN`-sadearvo välitetään rajapinnassa `null`-arvona. Kokonaan `NaN`-arvoista koostuva lähderivi jätetään pois ennustepisteistä. Sateelle ei luoda korvaavia rivejä; nykyiset säätaulukon aukkorivit voivat edelleen osoittaa puuttuvan tunnin.
-- **Kattavuus:** Mukaan lasketaan vain täydet tunnit, joilla on kelvollinen sadearvo. Vajaa jakso jää sateen kattavuuden ulkopuolelle.
+- **Kattavuus:** Mukaan lasketaan kelvolliset täydet tunnit kuluvan UTC-tunnin alusta enintään palvelinaikaan + 48 h. Myös jo alkanut kuluva tunti näytetään sen päättymiseen asti koko tunnin ennusteena, ei jäljellä olevan ajan sateena. Lähteen vajaa kertymäjakso ei kuulu kattavuuteen.
 
 Päätökset perustuvat [`fmi-hass-custom`in](https://github.com/kogeler/fmi-hass-custom/blob/abcff1711b7b225797576a31b5689089e6100cab/docs/maintenance/FORECAST_SEMANTICS.md#source-rationale) käytäntöön samalle Edited-kyselylle (`fmi::forecast::edited::weather::scandinavia::point::multipointcoverage`). [FMI:n Paikallissää-ohje](https://www.ilmatieteenlaitos.fi/saapalvelut-verkossa) tukee jakson loppuun kohdistamista verkkopalvelussa, ja [kenttämetatieto](https://opendata.fmi.fi/meta?observableProperty=forecast&param=Precipitation1h&language=eng) antaa yksiköksi `mm/h`, tilastoksi `sum` ja jaksoksi `PT1H`. Kyse on projektin hyväksymästä tulkinnasta; erillistä FMI:n kirjallista vahvistusta ei edellytetä.
 

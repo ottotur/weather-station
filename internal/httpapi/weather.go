@@ -81,7 +81,7 @@ func weatherSource(snapshot weather.Snapshot, now time.Time, dataset string) any
 		var precipitationCoverage *time.Time
 		for _, p := range points {
 			rain := p.Precipitation
-			if !p.Time.Equal(p.Time.Truncate(time.Hour)) || p.Time.Add(-time.Hour).Before(now) || p.Time.After(now.Add(48*time.Hour)) {
+			if !p.Time.Equal(p.Time.Truncate(time.Hour)) || p.Time.Add(-time.Hour).Before(now.UTC().Truncate(time.Hour)) || p.Time.After(now.Add(48*time.Hour)) {
 				rain = nil
 			}
 			if rain != nil {

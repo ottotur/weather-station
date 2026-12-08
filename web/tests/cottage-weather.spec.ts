@@ -334,7 +334,7 @@ test('nolla, sadeaukot ja erillinen kattavuus säilyvät tuulivalinnasta riippum
   }
 });
 
-test('sade vanhenee ilman uutta vastausta ennen saman rivin muita arvoja', async ({ page }) => {
+test('kuluva tuntisade säilyy loppuun ilman uutta onnistunutta vastausta', async ({ page }) => {
   const edited = {
     ...forecast, serverTime: '2026-12-08T11:59:50Z',
     coverage: { ...forecast.coverage, temperature: '2026-12-08T13:00:00Z' },
@@ -344,18 +344,23 @@ test('sade vanhenee ilman uutta vastausta ennen saman rivin muita arvoja', async
   let requests = 0;
   await page.route('**/api/weather/cottage', route => {
     requests++;
-    return route.fulfill({ json: api(edited) });
+    return requests === 1 ? route.fulfill({ json: api(edited) }) : route.abort();
   });
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
   const row = section.locator('tbody tr').first();
   await expect(row.locator('td').last()).toContainText('0,3 mm');
+  await expect(section.getByText('Tuntisade kuvaa koko tunnin ennustettua sademäärää myös kuluvan tunnin aikana.')).toBeVisible();
   await page.clock.fastForward('00:11');
-  await expect(row.locator('td').last()).toHaveText('Puuttuu');
-  await expect(section.getByText('Edited Tuntisade: ei tulevia arvoja')).toBeVisible();
+  await expect(row.locator('td').last()).toContainText('0,3 mm');
+  await expect(section.getByText(/Edited Tuntisade: viimeinen arvo/)).toBeVisible();
   await expect(row).toContainText('5');
   await expect(row).toContainText('6,9');
-  expect(requests).toBe(1);
+  await page.clock.fastForward('59:58');
+  await expect(row.locator('td').last()).toContainText('0,3 mm');
+  await page.clock.fastForward('00:02');
+  await expect(section.getByText('Edited Tuntisade: ei tulevia arvoja')).toBeVisible();
+  await expect(section.locator('tbody tr')).toHaveCount(0);
 });
 
 for (const scenario of precipitationWindowCases) {

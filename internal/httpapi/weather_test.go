@@ -216,9 +216,9 @@ func TestPrecipitationWindow(t *testing.T) {
 	}
 	now = base.Add(30 * time.Minute)
 	coverage, points = read()
-	if points[at(base.Add(time.Hour))].(map[string]any)["precipitation"] != nil ||
+	if points[at(base.Add(time.Hour))].(map[string]any)["precipitation"] != 0.3 ||
 		points[at(base.Add(2*time.Hour))].(map[string]any)["precipitation"] != 0.3 {
-		t.Fatal("partial first hour was not excluded", coverage)
+		t.Fatal("ongoing and future hours must both be included", coverage)
 	}
 	// Reuse a forecast with one final future rain interval and temperature.
 	f.Points = []weather.Point{{Time: base.Add(2 * time.Hour), Temperature: &temp, Precipitation: &rain}}
@@ -227,6 +227,12 @@ func TestPrecipitationWindow(t *testing.T) {
 	now = base.Add(time.Hour + time.Nanosecond)
 	coverage, points = read()
 	p := points[at(base.Add(2*time.Hour))].(map[string]any)
+	if p["precipitation"] != 0.3 || coverage["precipitation"] != at(base.Add(2*time.Hour)) || p["temperature"] != 5.0 {
+		t.Fatal("ongoing hour must remain visible", p, coverage)
+	}
+	now = base.Add(2 * time.Hour)
+	coverage, points = read()
+	p = points[at(base.Add(2*time.Hour))].(map[string]any)
 	if p["precipitation"] != nil || coverage["precipitation"] != nil || p["temperature"] != 5.0 {
 		t.Fatal("elapsed interval or remaining temperature incorrect", p, coverage)
 	}

@@ -38,11 +38,11 @@ Editedin rajapinnan SHALL palauttaa sadearvo `mm`-yksikössä tai `null` ja säi
 - **THEN** väli näkyy ennusteaukkona ilman sateelle keksittyä arvoa, vaikka samalla tunnilla on HARMONIEn tuulitietoa.
 
 ### Requirement: Täysien tuntien sadekattavuus
-Sateen kattavuuteen ja tuntisateena näytettäviin arvoihin SHALL hyväksyä vain kelvolliset täydet tunnit, joiden koko väli mahtuu 48 tunnin ennusteikkunaan. Editedin rajapinnan SHALL ilmoittaa palvelinajasta lasketun ikkunan viimeinen hyväksytty päättymisaika tai `null`. Näkymän SHALL näyttää sateen ajantasainen kattavuus ja sisäiset aukot myös API-vastausten välillä.
+Sateen kattavuuteen ja tuntisateena näytettäviin arvoihin SHALL hyväksyä vain kelvolliset täydet tunnit, joiden koko väli mahtuu kuluvan UTC-tunnin alusta palvelinaikaan + 48 h ulottuvaan ennusteikkunaan. Jo alkanut kuluva tunti SHALL näyttää koko tunnin ennusteena, ei jäljellä olevan ajan sateena. Editedin rajapinnan SHALL ilmoittaa ikkunan viimeinen hyväksytty päättymisaika tai `null`. Näkymän SHALL näyttää sateen ajantasainen kattavuus ja sisäiset aukot myös API-vastausten välillä.
 
-#### Scenario: Tunti leikkaa näyttöikkunan reunaa
+#### Scenario: Kuluva tunti näytetään
 - **WHEN** palvelinaika on klo 12.30 UTC ja sadearvot päättyvät klo 13.00 ja 14.00 UTC
-- **THEN** klo 12–13 ei näytetä tuntisateena eikä lasketa mukaan kattavuuteen, mutta kelvollinen klo 13–14 näytetään. Muiden suureiden aikarajaus säilyy.
+- **THEN** kelvolliset klo 12–13 ja 13–14 näytetään ja lasketaan mukaan kattavuuteen. Klo 12–13 arvo tarkoittaa koko tunnin määrää. Muiden suureiden aikarajaus säilyy.
 
 #### Scenario: Tasatunnista poikkeava arvo ja lyhyempi kattavuus
 - **WHEN** viimeinen hyväksytty täysi tunti päättyy klo 15.00, seuraava sadearvo päättyy tasatunnista poiketen klo 15.30 ja lämpötila jatkuu klo 18.00:aan
@@ -53,8 +53,8 @@ Sateen kattavuuteen ja tuntisateena näytettäviin arvoihin SHALL hyväksyä vai
 - **THEN** kyseinen sadearvo hyväksytään sovitun tuntitulkinnan mukaan ja edeltävä tunti jää aukoksi.
 
 #### Scenario: Näkymän kello etenee ilman uutta vastausta
-- **WHEN** näkymän palvelinaikaan perustuva kello ohittaa viimeisen näytetyn sadejakson alun, eikä uutta API-vastausta ole
-- **THEN** kyseinen sademäärä poistuu eikä sateelle ilmoiteta tulevia arvoja. Saman rivin lämpötila ja tuuli voivat näkyä edelleen nykyisen aikarajauksensa mukaisesti.
+- **WHEN** näkymän palvelinaikaan perustuva kello ohittaa viimeisen näytetyn sadejakson alun eikä uutta API-vastausta ole
+- **THEN** koko tunnin sademäärä ja kattavuus säilyvät jakson loppuun asti. Kun kello saavuttaa jakson lopun, sademäärä poistuu eikä sateelle ilmoiteta tulevia arvoja; muiden suureiden aikarajaus säilyy.
 
 ### Requirement: Tuntisateen lähdetila ja yhteensopivuus
 Tuntisateen SHALL käyttää Editedin lähdeaikoja, tuoreutta ja hakutilaa tuulen näyttövalinnasta riippumatta. Sateen saatavuus ei SHALL muuttaa Editedin julkaisuehtoja eikä HARMONIEn tai vedenkorkeuden tilaa.

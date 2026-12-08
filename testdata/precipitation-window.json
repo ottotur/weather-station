@@ -1,11 +1,11 @@
 [
   {
-    "name": "partial-hour-at-window-start",
+    "name": "ongoing-hour-at-window-start",
     "now": "2026-12-08T12:30:00Z",
     "end": "2026-12-08T13:00:00Z",
     "value": 0.3,
     "pointVisible": true,
-    "expected": null
+    "expected": 0.3
   },
   {
     "name": "complete-hour",

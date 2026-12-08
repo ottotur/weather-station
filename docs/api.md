@@ -91,8 +91,10 @@ null-rivejä aukkojen näyttämiseksi: ne eivät ole lähteen palauttamia arvoja
 `coverage` kertoo kullekin kentälle viimeisen **näytettävän** äärellisen arvon
 ajan tai `null`. Ajan kuluminen voi lyhentää kattavuutta ilman uutta hakua.
 Editedin `precipitation` on edeltävän täyden tunnin määrä, jonka UTC-loppuaika
-on pisteen aika. Vain tasatunneille päättyvät jaksot, jotka mahtuvat kokonaan
-liikkuvaan ennusteikkunaan, palautetaan numeroina; muut ovat `null`. Aito
+on pisteen aika. Vain tasatunneille päättyvät jaksot, jotka mahtuvat kuluvan
+UTC-tunnin alusta palvelinaikaan + 48 h ulottuvaan ikkunaan, palautetaan
+numeroina; muut ovat `null`. Kuluva tunti näkyy päättymiseensä asti, ja sen
+arvo kuvaa koko tuntia, ei jäljellä olevan ajan sadetta. Aito
 nolla on numero. Sateelle ei lisätä omia rivejä.
 Rajapintatestin ensimmäinen Edited-piste esimerkiksi on
 `{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3}`.
