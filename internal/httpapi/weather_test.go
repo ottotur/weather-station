@@ -232,6 +232,65 @@ func TestPrecipitationWindow(t *testing.T) {
 	}
 }
 
+// The browser uses the same cases to keep the independent moving-window rules aligned.
+func TestSharedPrecipitationWindowCases(t *testing.T) {
+	data, err := os.ReadFile("../../testdata/precipitation-window.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name         string    `json:"name"`
+		Now          time.Time `json:"now"`
+		End          time.Time `json:"end"`
+		Value        float64   `json:"value"`
+		PointVisible bool      `json:"pointVisible"`
+		Expected     *float64  `json:"expected"`
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			temp := 5.0
+			f := &weather.Forecast{AnalysisTime: tc.Now.Add(-time.Hour), ResultTime: tc.Now, FetchedAt: tc.Now,
+				Points: []weather.Point{{Time: tc.End, Temperature: &temp, Precipitation: &tc.Value}}}
+			clock := func() time.Time { return tc.Now }
+			api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+			w := httptest.NewRecorder()
+			api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+			var response struct {
+				Edited struct {
+					Points   []map[string]any `json:"points"`
+					Coverage struct {
+						Precipitation *time.Time `json:"precipitation"`
+					} `json:"coverage"`
+				} `json:"edited"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+				t.Fatal(err)
+			}
+			points := response.Edited.Points
+			if (len(points) == 1) != tc.PointVisible {
+				t.Fatalf("point visibility: %s", w.Body.String())
+			}
+			if tc.PointVisible {
+				value, exists := points[0]["precipitation"]
+				var want any
+				if tc.Expected != nil {
+					want = *tc.Expected
+				}
+				if !exists || value != want {
+					t.Fatalf("precipitation: got %v, want %v", value, want)
+				}
+			}
+			coverage := response.Edited.Coverage.Precipitation
+			if (coverage != nil) != (tc.Expected != nil) || (coverage != nil && !coverage.Equal(tc.End)) {
+				t.Fatalf("coverage: %v", coverage)
+			}
+		})
+	}
+}
+
 func TestPrecipitationCoverageAfterGapAndOffHour(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	rain, temp := 0.3, 5.0
@@ -239,7 +298,7 @@ func TestPrecipitationCoverageAfterGapAndOffHour(t *testing.T) {
 		Points: []weather.Point{
 			{Time: now.Add(time.Hour), Temperature: &temp},
 			{Time: now.Add(3 * time.Hour), Precipitation: &rain},
-			{Time: now.Add(3*time.Hour + 30*time.Minute), Precipitation: &rain},
+			{Time: now.Add(3*time.Hour + 30*time.Minute), Temperature: &temp, Precipitation: &rain},
 			{Time: now.Add(6 * time.Hour), Temperature: &temp},
 		}}
 	clock := func() time.Time { return now }
@@ -255,12 +314,17 @@ func TestPrecipitationCoverageAfterGapAndOffHour(t *testing.T) {
 	if coverage["precipitation"] != "2026-12-08T15:00:00Z" || coverage["temperature"] != "2026-12-08T18:00:00Z" {
 		t.Fatalf("coverage: %v", coverage)
 	}
-	byTime := map[string]any{}
+	byTime := map[string]map[string]any{}
 	for _, raw := range edited["points"].([]any) {
 		p := raw.(map[string]any)
-		byTime[p["time"].(string)] = p["precipitation"]
+		byTime[p["time"].(string)] = p
 	}
-	if byTime["2026-12-08T15:00:00Z"] != 0.3 || byTime["2026-12-08T15:30:00Z"] != nil || byTime["2026-12-08T14:00:00Z"] != nil {
+	hour, hourExists := byTime["2026-12-08T15:00:00Z"]
+	offHour, offHourExists := byTime["2026-12-08T15:30:00Z"]
+	gap, gapExists := byTime["2026-12-08T14:00:00Z"]
+	offHourRain, hasRain := offHour["precipitation"]
+	if !hourExists || hour["precipitation"] != 0.3 || !offHourExists || !hasRain || offHourRain != nil ||
+		offHour["temperature"] != 5.0 || !gapExists || gap["precipitation"] != nil {
 		t.Fatalf("unexpected values: %v", byTime)
 	}
 }

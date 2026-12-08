@@ -100,12 +100,16 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
   const dir = mkdtempSync(join(process.env.WEATHER_E2E_TMPDIR ?? tmpdir(), 'cottage-e2e-'));
   const binary = join(dir, 'weather-station');
   const editedBase = readFileSync(join(root, 'internal/fmi/testdata/edited.xml'), 'utf8');
+  // The XML begins at 23:00 UTC; these are the subsequent hourly row indices.
+  const zeroRainAt01UTC = 2;
+  const positiveRainAt02UTC = 3;
+  const missingHourAt03UTC = 4;
   const edited = editedBase
     .replace('</swe:DataRecord>', '<swe:field name="Precipitation1h" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Precipitation1h&amp;language=eng"/></swe:DataRecord>')
     .replace(/(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/, (_, start: string, values: string, end: string) => {
       const rows = values.trim().split('\n').map((row, i) => {
-        if (i === 4) return 'NaN NaN NaN NaN NaN NaN';
-        return `${row.trim()} ${i === 2 ? '0' : i === 3 ? '0.3' : 'NaN'}`;
+        if (i === missingHourAt03UTC) return 'NaN NaN NaN NaN NaN NaN';
+        return `${row.trim()} ${i === zeroRainAt01UTC ? '0' : i === positiveRainAt02UTC ? '0.3' : 'NaN'}`;
       });
       return `${start}\n${rows.join('\n')}\n${end}`;
     });

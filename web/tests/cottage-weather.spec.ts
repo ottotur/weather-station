@@ -1,4 +1,19 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+type PrecipitationWindowCase = {
+  name: string;
+  now: string;
+  end: string;
+  value: number;
+  pointVisible: boolean;
+  expected: number | null;
+};
+
+const precipitationWindowCases = JSON.parse(readFileSync(
+  resolve('..', 'testdata/precipitation-window.json'), 'utf8'
+)) as PrecipitationWindowCase[];
 
 const forecast = {
   serverTime: '2026-10-24T23:59:00Z',
@@ -306,6 +321,7 @@ test('nolla, sadeaukot ja erillinen kattavuus säilyvät tuulivalinnasta riippum
   const rows = section.locator('tbody tr');
   await expect(rows.nth(0).locator('td').last()).toContainText('0 mm');
   await expect(rows.nth(1).locator('td').last()).toHaveText('Puuttuu');
+  await expect(rows.nth(1).locator('td').nth(1)).toHaveText('5');
   await expect(rows.nth(2).locator('td').last()).toContainText('0,3 mm');
   await expect(rows.nth(3).locator('td').last()).toHaveText('Puuttuu');
   await expect(rows.nth(3)).toContainText('9');
@@ -341,6 +357,30 @@ test('sade vanhenee ilman uutta vastausta ennen saman rivin muita arvoja', async
   await expect(row).toContainText('6,9');
   expect(requests).toBe(1);
 });
+
+for (const scenario of precipitationWindowCases) {
+  test(`yhteinen sadeikkunan rajatapaus: ${scenario.name}`, async ({ page }) => {
+    const edited = {
+      ...forecast, serverTime: scenario.now,
+      points: [{ ...forecast.points[0], time: scenario.end, precipitation: scenario.value }]
+    };
+    await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
+    await page.goto('/');
+    const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+    const rows = section.locator('tbody tr');
+    await expect(rows).toHaveCount(scenario.pointVisible ? 1 : 0);
+    if (scenario.pointVisible) {
+      const rain = rows.first().locator('td').last();
+      if (scenario.expected === null) {
+        await expect(rain).toHaveText('Puuttuu');
+      } else {
+        await expect(rain).toContainText(`${scenario.expected.toLocaleString('fi-FI')} mm`);
+      }
+    }
+    const coverage = section.locator('li').filter({ hasText: 'Edited Tuntisade:' });
+    await expect(coverage).toContainText(scenario.expected === null ? 'ei tulevia arvoja' : 'viimeinen arvo');
+  });
+}
 
 test('vanha version 2 vastaus ilman sadekenttää säilyttää muut tiedot', async ({ page }) => {
   await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(forecast) }));
