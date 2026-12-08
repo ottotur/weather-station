@@ -33,6 +33,8 @@ pause, inconsistent progress or invalid input. A passing pause means only
 that a reason was recorded: a reviewer must still check its truth and
 whether it justified stopping. The evaluator does not read the transcript
 or determine whether the user requested implementation.
+An OpenSpec `blocked` response can have zero tasks when the task artifact is
+missing; it still requires a stated reason and cannot be reported completed.
 
 The anonymized `tests/agent_workflow/fixtures/premature-completion.json`
 records the earlier 1/6 premature stop and must fail evaluation. Run the

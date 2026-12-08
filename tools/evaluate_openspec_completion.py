@@ -20,7 +20,9 @@ def evaluate(record):
     total, complete, remaining = (progress.get(k) for k in ("total", "complete", "remaining"))
     if any(type(n) is not int or n < 0 for n in (total, complete, remaining)):
         raise ValueError("progress counts must be nonnegative integers")
-    if complete + remaining != total or (state == "all_done") != (remaining == 0):
+    if complete + remaining != total or (
+        state == "all_done" and remaining != 0
+    ) or (state == "ready" and remaining == 0):
         raise ValueError("inconsistent progress and state")
 
     outcome = record.get("outcome")

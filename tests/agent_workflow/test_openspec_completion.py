@@ -61,11 +61,25 @@ class CompletionEvaluationTest(unittest.TestCase):
         self.sample["stopReason"] = {"kind": "blocker", "detail": "Required artifact is missing"}
         self.assertEqual(self.evaluate(self.sample).returncode, 0)
 
+    def test_blocked_without_tasks_requires_a_reason_and_cannot_complete(self):
+        self.sample["apply"].update({
+            "state": "blocked",
+            "progress": {"total": 0, "complete": 0, "remaining": 0},
+            "missingArtifacts": ["tasks"],
+        })
+        self.sample["stopReason"] = {"kind": "blocker", "detail": "Required tasks artifact is missing"}
+        self.assertEqual(self.evaluate(self.sample).returncode, 0)
+        del self.sample["stopReason"]
+        self.assertNotEqual(self.evaluate(self.sample).returncode, 0)
+        self.sample["outcome"] = "completed"
+        self.assertNotEqual(self.evaluate(self.sample).returncode, 0)
+
     def test_inconsistent_or_untracked_progress_is_rejected(self):
         for edit in (
             {"state": "all_done"},
             {"progress": {"total": 6, "complete": 1, "remaining": 0}},
             {"progress": {"total": 6, "complete": True, "remaining": 5}},
+            {"progress": {"total": 0, "complete": 0, "remaining": 0}},
             {"taskTrackingConfigured": False},
             {"state": "unknown"},
         ):
