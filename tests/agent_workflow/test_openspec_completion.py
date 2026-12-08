@@ -68,11 +68,20 @@ class CompletionEvaluationTest(unittest.TestCase):
             "missingArtifacts": ["tasks"],
         })
         self.sample["stopReason"] = {"kind": "blocker", "detail": "Required tasks artifact is missing"}
-        self.assertEqual(self.evaluate(self.sample).returncode, 0)
+        paused = self.evaluate(self.sample)
+        self.assertEqual(paused.returncode, 0)
+        self.assertEqual(paused.stdout, "PASS: pause has a stated reason; verify its factual basis separately\n")
+        self.assertEqual(paused.stderr, "")
         del self.sample["stopReason"]
-        self.assertNotEqual(self.evaluate(self.sample).returncode, 0)
+        no_reason = self.evaluate(self.sample)
+        self.assertNotEqual(no_reason.returncode, 0)
+        self.assertEqual(no_reason.stdout, "")
+        self.assertEqual(no_reason.stderr, "FAIL: paused outcome requires stopReason with an allowed kind and concrete detail\n")
         self.sample["outcome"] = "completed"
-        self.assertNotEqual(self.evaluate(self.sample).returncode, 0)
+        completed = self.evaluate(self.sample)
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertEqual(completed.stdout, "")
+        self.assertEqual(completed.stderr, "FAIL: completed outcome requires all_done\n")
 
     def test_inconsistent_or_untracked_progress_is_rejected(self):
         for edit in (
