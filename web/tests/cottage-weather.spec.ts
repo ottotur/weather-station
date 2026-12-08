@@ -345,7 +345,7 @@ test('kuluva sadeaukko säilyy kellon edetessä ja uudessa API-vastauksessa', as
     ...forecast, serverTime: firstTime,
     points: [{ ...forecast.points[0], time: '2026-12-08T13:00:00Z', precipitation: 0 }, gap, last]
   };
-  const later = { ...initial, serverTime: '2026-12-08T13:00:50Z', points: [gap, last] };
+  const later = { ...initial, serverTime: '2026-12-08T13:00:50Z', points: [gap, { ...last, temperature: 7.5 }] };
   const harmonie = { ...forecast, points: [{ ...forecast.points[0], time: gap.time, windSpeed: 9 }] };
   await page.clock.install({ time: new Date(firstTime) });
   await page.clock.pauseAt(new Date(firstTime));
@@ -369,6 +369,7 @@ test('kuluva sadeaukko säilyy kellon edetessä ja uudessa API-vastauksessa', as
     await expect(section.getByText('Edited Tuntisade: viimeinen arvo 8.12. klo 17.00 UTC+2 (alle 48 h)')).toBeVisible();
   };
   await assertGap();
+  await expect(laterRow.locator('td').nth(1)).toHaveText('5');
   await expect(gapRow).toContainText('9');
   await section.getByLabel('Edited', { exact: true }).check();
   await expect(section.getByRole('columnheader', { name: /HARMONIE Keskituuli/ })).toHaveCount(0);
@@ -378,6 +379,7 @@ test('kuluva sadeaukko säilyy kellon edetessä ja uudessa API-vastauksessa', as
   await assertGap();
   await page.clock.runFor(50_000);
   await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
+  await expect(laterRow.locator('td').nth(1)).toHaveText('7,5');
   await assertGap();
 });
 
