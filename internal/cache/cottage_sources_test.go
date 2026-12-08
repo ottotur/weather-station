@@ -58,3 +58,21 @@ func TestCottageSourceCachesAndLegacy(t *testing.T) {
 		t.Fatal("wrong source cache accepted")
 	}
 }
+
+func TestLegacyCottageWithoutWindIsNotPublished(t *testing.T) {
+	now := time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)
+	temp, symbol := 5.0, 32
+	store := Store{Dir: t.TempDir()}
+	f := &weather.Forecast{
+		Requested: weather.DefaultCottageLocation(), Returned: weather.DefaultCottageLocation(),
+		AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Units: weather.ForecastUnits(), Points: []weather.Point{{Time: now.Add(time.Hour), Temperature: &temp, WeatherSymbol: &symbol}},
+	}
+	if err := store.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	harmonie := CottageSourceStore{Store: store, Source: "harmonie"}
+	if _, err := harmonie.LoadCottageWeather(); err == nil {
+		t.Fatal("legacy temperature and symbol must not validate a wind-only forecast")
+	}
+}
