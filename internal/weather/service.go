@@ -99,6 +99,7 @@ func clone(f *Forecast) *Forecast {
 		p.WindSpeed = copyValue(p.WindSpeed)
 		p.WindGust = copyValue(p.WindGust)
 		p.WindDirection = copyValue(p.WindDirection)
+		p.Precipitation = copyValue(p.Precipitation)
 		if p.WeatherSymbol != nil {
 			symbol := *p.WeatherSymbol
 			p.WeatherSymbol = &symbol

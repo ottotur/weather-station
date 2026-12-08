@@ -118,6 +118,38 @@ func TestEditedPrecipitation(t *testing.T) {
 
 func floatPointer(value float64) *float64 { return &value }
 
+func TestEditedAllNaNRowValidation(t *testing.T) {
+	data, err := os.ReadFile("testdata/edited-precipitation-sample.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := string(data)
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	row := "-0.01 51.0 3.3 311.0 7.3 0.065"
+	sample = strings.Replace(sample, row, "NaN NaN NaN NaN NaN NaN", 1)
+	if strings.Contains(sample, row) {
+		t.Fatal("row not replaced")
+	}
+	parse := func(s string) (*weather.Forecast, error) {
+		return parseWeatherSource([]byte(s), now, weather.DefaultCottageLocation(), "edited")
+	}
+	f, err := parse(sample)
+	if err != nil || len(f.Points) != 48 || !f.Points[1].Time.Equal(now.Add(2*time.Hour)) {
+		t.Fatalf("NaN row not skipped: %+v, %v", f, err)
+	}
+	for name, broken := range map[string]string{
+		"duplicate":               strings.Replace(sample, "60.43432 26.68783  1796745600", "60.43432 26.68783  1796742000", 1),
+		"outside":                 strings.Replace(sample, "60.43432 26.68783  1796745600", "60.43432 26.68783  1796918400", 1),
+		"duplicate after skipped": strings.Replace(sample, "60.43432 26.68783  1796749200", "60.43432 26.68783  1796745600", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parse(broken); err == nil {
+				t.Fatal("invalid time accepted")
+			}
+		})
+	}
+}
+
 func TestEditedPartialValuesAndSymbol(t *testing.T) {
 	data, err := os.ReadFile("testdata/edited.xml")
 	if err != nil {

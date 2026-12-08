@@ -61,6 +61,46 @@ func weatherPoints(f *weather.Forecast, now time.Time) ([]weather.Point, weather
 
 func weatherSource(snapshot weather.Snapshot, now time.Time, dataset string) any {
 	points, coverage := weatherPoints(snapshot.Forecast, now)
+	units := any(struct {
+		weather.Units
+		WeatherSymbol string `json:"weatherSymbol"`
+	}{weather.ForecastUnits(), "index"})
+	responsePoints := any(points)
+	responseCoverage := any(coverage)
+	if dataset != "Edited-ennuste" {
+		for i := range points {
+			points[i].Precipitation = nil
+		}
+	}
+	if dataset == "Edited-ennuste" {
+		type editedPoint struct {
+			weather.Point
+			Precipitation *float64 `json:"precipitation"`
+		}
+		editedPoints := make([]editedPoint, 0, len(points))
+		var precipitationCoverage *time.Time
+		for _, p := range points {
+			rain := p.Precipitation
+			if !p.Time.Equal(p.Time.Truncate(time.Hour)) || p.Time.Add(-time.Hour).Before(now) || p.Time.After(now.Add(48*time.Hour)) {
+				rain = nil
+			}
+			if rain != nil {
+				t := p.Time
+				precipitationCoverage = &t
+			}
+			editedPoints = append(editedPoints, editedPoint{p, rain})
+		}
+		responsePoints = editedPoints
+		responseCoverage = struct {
+			weatherCoverage
+			Precipitation *time.Time `json:"precipitation"`
+		}{coverage, precipitationCoverage}
+		units = struct {
+			weather.Units
+			WeatherSymbol string `json:"weatherSymbol"`
+			Precipitation string `json:"precipitation"`
+		}{weather.ForecastUnits(), "index", "mm"}
+	}
 	var metadata *struct {
 		Returned     weather.Location `json:"returned"`
 		AnalysisTime time.Time        `json:"analysisTime"`
@@ -82,16 +122,13 @@ func weatherSource(snapshot weather.Snapshot, now time.Time, dataset string) any
 		FetchErrorAt time.Time         `json:"fetchErrorAt"`
 		Attempt      weather.Attempt   `json:"attempt"`
 		Metadata     any               `json:"metadata"`
-		Coverage     weatherCoverage   `json:"coverage"`
-		Points       []weather.Point   `json:"points"`
+		Coverage     any               `json:"coverage"`
+		Points       any               `json:"points"`
 		Source       map[string]string `json:"source"`
 	}{
-		Units: struct {
-			weather.Units
-			WeatherSymbol string `json:"weatherSymbol"`
-		}{weather.ForecastUnits(), "index"},
+		Units:  units,
 		Status: snapshot.Status(now), FetchError: snapshot.FetchError(now), FetchErrorAt: snapshot.FetchErrorAt(), Attempt: snapshot.Attempt,
-		Metadata: metadata, Coverage: coverage, Points: points,
+		Metadata: metadata, Coverage: responseCoverage, Points: responsePoints,
 		Source: map[string]string{"name": "Ilmatieteen laitos", "dataset": dataset, "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"},
 	}
 }

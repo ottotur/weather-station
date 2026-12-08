@@ -99,21 +99,39 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
   const root = resolve('..');
   const dir = mkdtempSync(join(process.env.WEATHER_E2E_TMPDIR ?? tmpdir(), 'cottage-e2e-'));
   const binary = join(dir, 'weather-station');
-  const edited = readFileSync(join(root, 'internal/fmi/testdata/edited.xml'), 'utf8');
+  const editedBase = readFileSync(join(root, 'internal/fmi/testdata/edited.xml'), 'utf8');
+  const edited = editedBase
+    .replace('</swe:DataRecord>', '<swe:field name="Precipitation1h" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Precipitation1h&amp;language=eng"/></swe:DataRecord>')
+    .replace(/(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/, (_, start: string, values: string, end: string) => {
+      const rows = values.trim().split('\n').map((row, i) => {
+        if (i === 4) return 'NaN NaN NaN NaN NaN NaN';
+        return `${row.trim()} ${i === 2 ? '0' : i === 3 ? '0.3' : 'NaN'}`;
+      });
+      return `${start}\n${rows.join('\n')}\n${end}`;
+    });
   const harmonie = readFileSync(join(root, 'internal/fmi/testdata/harmonie.xml'), 'utf8');
   const observation = readFileSync(join(root, 'docs/feasibility/evidence/hamina-observation.xml'));
   const waterForecast = readFileSync(join(root, 'docs/feasibility/evidence/hamina-forecast.xml'));
+  const rainOnly = edited.replace(/(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/, (_, start: string, values: string, end: string) =>
+    `${start}\n${values.trim().split('\n').map(row => `NaN NaN NaN NaN NaN ${row.trim().split(/\s+/).at(-1)}`).join('\n')}\n${end}`);
+  const newObservation = observation.toString('utf8')
+    .replaceAll('2026-11-16T17:', '2026-12-07T22:')
+    .replaceAll('2026-11-16T18:', '2026-12-07T23:')
+    .replace('<wml2:value>321.0</wml2:value>', '<wml2:value>352.0</wml2:value>');
+  const newHarmonie = harmonie.replace('4.33 287.0 9.3', '17.0 287.0 9.3');
   let child: ChildProcess | undefined;
   let mock: Server | undefined;
   let editedBroken = false;
+  let editedOnlyRain = false;
   let harmonieBroken = false;
+  let updated = false;
   try {
     execFileSync('go', ['build', '-o', binary, './cmd/weather-station'], { cwd: root });
     mock = createServer((req, res) => {
       const query = new URL(req.url!, 'http://localhost').searchParams.get('storedquery_id') ?? '';
-      if (query.includes('edited')) res.end(editedBroken ? '<broken>' : edited);
-      else if (query.includes('harmonie')) res.end(harmonieBroken ? '<broken>' : harmonie);
-      else res.end(query.includes('observations') ? observation : waterForecast);
+      if (query.includes('edited')) res.end(editedBroken ? '<broken>' : editedOnlyRain ? rainOnly : edited);
+      else if (query.includes('harmonie')) res.end(harmonieBroken ? '<broken>' : updated ? newHarmonie : harmonie);
+      else res.end(query.includes('observations') ? (updated ? newObservation : observation) : waterForecast);
     });
     await new Promise<void>(resolve => mock!.listen(0, '127.0.0.1', resolve));
     const sourcePort = (mock.address() as { port: number }).port;
@@ -122,10 +140,10 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
     const appPort = (allocate.address() as { port: number }).port;
     await new Promise<void>((resolve, reject) => allocate.close(err => err ? reject(err) : resolve()));
     const url = `http://127.0.0.1:${appPort}`;
-    async function start(cache: string, editedResult = 'success', harmonieResult = 'success') {
+    async function start(cache: string, editedResult = 'success', harmonieResult = 'success', now = '2026-12-07T23:43:00Z') {
       child = spawn(binary, [], { cwd: root, env: { ...process.env,
         WEATHER_LISTEN: `127.0.0.1:${appPort}`, WEATHER_SOURCE_URL: `http://127.0.0.1:${sourcePort}/wfs`,
-        WEATHER_CACHE_DIR: join(dir, cache), WEATHER_STATIC_DIR: join(root, 'web/dist'), WEATHER_TEST_NOW: '2026-12-07T23:43:00Z'
+        WEATHER_CACHE_DIR: join(dir, cache), WEATHER_STATIC_DIR: join(root, 'web/dist'), WEATHER_TEST_NOW: now
       }, stdio: 'ignore' });
       await expect.poll(async () => {
         try {
@@ -154,6 +172,9 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
     const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
     await expect(region).toBeVisible();
     await expect(region.locator('tbody tr')).toHaveCount(48);
+    await expect(region.locator('tbody tr').nth(1).locator('td').last()).toContainText('8.12. klo 02.00 UTC+2 – 8.12. klo 03.00 UTC+2: 0 mm');
+    await expect(region.locator('tbody tr').nth(2).locator('td').last()).toContainText('8.12. klo 03.00 UTC+2 – 8.12. klo 04.00 UTC+2: 0,3 mm');
+    await expect(region.locator('tbody tr').nth(3).locator('td').last()).toHaveText('Puuttuu');
     await expect(region.getByRole('columnheader', { name: /Edited Keskituuli/ })).toBeVisible();
     await expect(region.getByRole('columnheader', { name: /HARMONIE Keskituuli/ })).toBeAttached();
     await expect(page.getByText('Ilmatieteen laitoksen avoin data', { exact: false }).last()).toContainText('HARMONIE');
@@ -161,6 +182,34 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
     await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
     await stop();
 
+    for (const failure of ['fetch', 'rain-only']) {
+      if (failure === 'rain-only') {
+        editedBroken = false;
+        updated = false;
+        await start('full');
+        await stop();
+      }
+      editedBroken = failure === 'fetch';
+      editedOnlyRain = failure === 'rain-only';
+      updated = true;
+      await start('full', 'error', 'success', '2026-12-07T23:50:00Z');
+      const state = await (await fetch(`${url}/api/weather/cottage`)).json();
+      expect(state.edited.fetchError).toBe(true);
+      expect(state.edited.attempt.result).toBe('error');
+      expect(state.edited.metadata.analysisTime).toBe('2026-12-07T22:40:00Z');
+      expect(state.edited.metadata.fetchedAt).toBe('2026-12-07T23:43:00Z');
+      expect(state.edited.coverage.precipitation).toBe('2026-12-08T02:00:00Z');
+      await page.goto(url);
+      await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
+      await expect(page.locator('p').filter({ hasText: /Edited: Tuore/ })).toContainText('Viiteaika: 8.12. klo 00.40 UTC+2');
+      await expect(page.getByText(/Edited Tuntisade: viimeinen arvo 8.12. klo 04.00 UTC\+2/)).toBeVisible();
+      await expect(region.locator('tbody tr').nth(2).locator('td').last()).toContainText('0,3 mm');
+      await expect(region.locator('tbody tr').first().locator('td').nth(5)).toHaveText('17');
+      await expect(page.getByText('35,2 cm', { exact: true })).toBeVisible();
+      await stop();
+    }
+    editedOnlyRain = false;
+    updated = false;
     editedBroken = true;
     await start('empty-edited', 'error', 'success');
     await page.goto(url);

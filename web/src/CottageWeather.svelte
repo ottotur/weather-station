@@ -3,7 +3,7 @@
   import { weatherSymbols } from './weatherSymbols';
 
   type Field = 'temperature' | 'windSpeed' | 'windGust' | 'windDirection';
-  type Point = { time: string; weatherSymbol: number | null } & Record<Field, number | null>;
+  type Point = { time: string; weatherSymbol: number | null; precipitation?: number | null } & Record<Field, number | null>;
   type Source = {
     status: string;
     fetchError: boolean;
@@ -35,6 +35,13 @@
   });
   const formatTime = (value: string) => date.format(new Date(value));
   const valueText = (value: number | null) => value === null ? 'Puuttuu' : value.toLocaleString('fi-FI', { maximumFractionDigits: 2 });
+  const rainValue = (point: Point | undefined) => {
+    if (!point || point.precipitation == null || !Number.isFinite(point.precipitation) || point.precipitation < 0) return null;
+    const end = Date.parse(point.time);
+    if (!Number.isFinite(end) || end % 3_600_000 !== 0 || end - 3_600_000 < currentTime || end > currentTime + 48 * 3_600_000) return null;
+    return point.precipitation;
+  };
+  const rainInterval = (value: string) => `${formatTime(new Date(Date.parse(value) - 3_600_000).toISOString())} – ${formatTime(value)}`;
   let data: Forecast | null = $state(null);
   let loading = $state(true);
   let disconnected = $state(false);
@@ -77,6 +84,12 @@
     const value = source.coverage[field];
     if (!value || !(Date.parse(value) >= currentTime)) return 'ei tulevia arvoja';
     return `viimeinen arvo ${formatTime(value)}${Date.parse(value) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}`;
+  };
+  const rainCoverage = (source: Source) => {
+    const times = source.points.filter(point => rainValue(point) !== null).map(point => Date.parse(point.time));
+    if (!times.length) return 'ei tulevia arvoja';
+    const last = Math.max(...times);
+    return `viimeinen arvo ${formatTime(new Date(last).toISOString())}${last < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}`;
   };
   const updateTime = () => {
     if (data) currentTime = Date.parse(data.serverTime) + Math.max(0, performance.now() - receivedAt);
@@ -146,6 +159,7 @@
     <ul>
       <li>Edited Lämpötila: {coverageText(data.edited, 'temperature')}</li>
       <li>Edited Säätila: {coverageText(data.edited, 'weatherSymbol')}</li>
+      <li>Edited Tuntisade: {rainCoverage(data.edited)}</li>
       {#each visibleSources as key}
         {#each fields.filter(field => field.key !== 'temperature') as field}
           <li>{names[key]} {field.name}: {coverageText(data[key], field.key)}</li>
@@ -157,7 +171,7 @@
       <div class="table-scroll" role="region" aria-label="Sääennusteen tuntitaulukko" tabindex="0">
         <table>
           <caption>Sääennuste tunneittain · aika Suomessa</caption>
-          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th><th scope="col">Lämpötila (°C)</th>{#each visibleSources as key}{#each fields.filter(field => field.key !== 'temperature') as field}<th scope="col">{names[key]} {field.name} ({field.unit})</th>{/each}{/each}</tr></thead>
+          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th><th scope="col">Lämpötila (°C)</th>{#each visibleSources as key}{#each fields.filter(field => field.key !== 'temperature') as field}<th scope="col">{names[key]} {field.name} ({field.unit})</th>{/each}{/each}<th scope="col">Edited Tuntisade (mm)</th></tr></thead>
           <tbody>
             {#each rows as row}
               <tr><th scope="row">{formatTime(row.time)}</th>
@@ -171,6 +185,7 @@
                     <td>{valueText(row[key]?.[field.key] ?? null)}{#if field.key === 'windDirection' && row[key]?.windDirection === 180}{' etelästä'}{/if}</td>
                   {/each}
                 {/each}
+                <td class="rain">{#if rainValue(row.edited) !== null}{rainInterval(row.time)}: {valueText(rainValue(row.edited))} mm{:else}Puuttuu{/if}</td>
               </tr>
             {/each}
           </tbody>
@@ -190,4 +205,5 @@
   caption { text-align: left; padding: .5rem 0; }
   th, td { padding: .5rem; border-bottom: 1px solid #aabcc5; text-align: left; white-space: nowrap; }
   td img { vertical-align: middle; }
+  td.rain { white-space: normal; min-width: 13rem; max-width: 13rem; }
 </style>

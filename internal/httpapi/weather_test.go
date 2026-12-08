@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,7 +94,14 @@ func TestCottageWeatherAPIEmpty(t *testing.T) {
 				t.Fatalf("missing empty coverage for %s: %s", field, w.Body.String())
 			}
 		}
-		if len(coverage) != 5 || source["units"].(map[string]any)["weatherSymbol"] != "index" {
+		expectedCoverage := 5
+		if name == "edited" {
+			expectedCoverage++
+			if v, ok := coverage["precipitation"]; !ok || v != nil || source["units"].(map[string]any)["precipitation"] != "mm" {
+				t.Fatalf("missing precipitation coverage or unit: %s", w.Body.String())
+			}
+		}
+		if len(coverage) != expectedCoverage || source["units"].(map[string]any)["weatherSymbol"] != "index" {
 			t.Fatalf("unexpected coverage or units: %s", w.Body.String())
 		}
 		deadline, err := time.Parse(time.RFC3339Nano, source["fetchErrorAt"].(string))
@@ -114,6 +123,145 @@ func TestCottageWeatherAPIUsesSuppliedLocation(t *testing.T) {
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || response.Requested != location {
 		t.Fatalf("unexpected requested point: %+v, %v", response.Requested, err)
+	}
+}
+
+func TestEditedPrecipitationAPI(t *testing.T) {
+	now := time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)
+	rain, zero, temp := 0.3, 0.0, 5.0
+	f := &weather.Forecast{AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []weather.Point{
+			{Time: now.Add(time.Hour), Temperature: &temp, Precipitation: &rain},
+			{Time: now.Add(2 * time.Hour), Temperature: &temp, Precipitation: &zero},
+			{Time: now.Add(3 * time.Hour), Temperature: &temp},
+			{Time: now.Add(5 * time.Hour), Temperature: &temp},
+		}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Harmonie: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	var response map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	edited := response["edited"].(map[string]any)
+	points := edited["points"].([]any)
+	if len(points) != 5 || edited["units"].(map[string]any)["precipitation"] != "mm" ||
+		edited["coverage"].(map[string]any)["precipitation"] != "2026-12-08T01:00:00Z" {
+		t.Fatalf("unexpected edited response: %s", w.Body.String())
+	}
+	for i, want := range []any{0.3, 0.0, nil, nil, nil} {
+		p := points[i].(map[string]any)
+		if got, ok := p["precipitation"]; !ok || got != want {
+			t.Fatalf("point %d = %v, want %v", i, p, want)
+		}
+	}
+	if points[0].(map[string]any)["time"] != "2026-12-08T00:00:00Z" {
+		t.Fatalf("unexpected time: %s", w.Body.String())
+	}
+	doc, err := os.ReadFile("../../docs/api.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const example = `{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3}`
+	if !strings.Contains(string(doc), example) || !strings.Contains(w.Body.String(), example) {
+		t.Fatalf("API documentation example differs from response: %s", w.Body.String())
+	}
+	h := response["harmonie"].(map[string]any)
+	if _, ok := h["coverage"].(map[string]any)["precipitation"]; ok {
+		t.Fatal("HARMONIE coverage changed")
+	}
+	if _, ok := h["points"].([]any)[0].(map[string]any)["precipitation"]; ok {
+		t.Fatal("HARMONIE point changed")
+	}
+}
+
+func TestPrecipitationWindow(t *testing.T) {
+	base := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	now := base
+	rain, zero, temp := 0.3, 0.0, 5.0
+	f := &weather.Forecast{AnalysisTime: base.Add(-time.Hour), ResultTime: base, FetchedAt: base,
+		Points: []weather.Point{
+			{Time: base.Add(time.Hour), Temperature: &temp, Precipitation: &rain},
+			{Time: base.Add(2 * time.Hour), Temperature: &temp, Precipitation: &rain},
+			{Time: base.Add(48 * time.Hour), Temperature: &temp, Precipitation: &zero},
+			{Time: base.Add(49 * time.Hour), Temperature: &temp, Precipitation: &rain},
+		}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+	read := func() (map[string]any, map[string]any) {
+		w := httptest.NewRecorder()
+		api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		var result map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		edited := result["edited"].(map[string]any)
+		byTime := map[string]any{}
+		for _, raw := range edited["points"].([]any) {
+			p := raw.(map[string]any)
+			byTime[p["time"].(string)] = p
+		}
+		return edited["coverage"].(map[string]any), byTime
+	}
+	at := func(t time.Time) string { return t.Format(time.RFC3339) }
+	coverage, points := read()
+	if points[at(base.Add(time.Hour))].(map[string]any)["precipitation"] != 0.3 ||
+		points[at(base.Add(48*time.Hour))].(map[string]any)["precipitation"] != 0.0 ||
+		coverage["precipitation"] != at(base.Add(48*time.Hour)) {
+		t.Fatal("inclusive window boundary or zero not preserved", coverage)
+	}
+	if _, ok := points[at(base.Add(49*time.Hour))]; ok {
+		t.Fatal("point beyond window returned")
+	}
+	now = base.Add(30 * time.Minute)
+	coverage, points = read()
+	if points[at(base.Add(time.Hour))].(map[string]any)["precipitation"] != nil ||
+		points[at(base.Add(2*time.Hour))].(map[string]any)["precipitation"] != 0.3 {
+		t.Fatal("partial first hour was not excluded", coverage)
+	}
+	// Reuse a forecast with one final future rain interval and temperature.
+	f.Points = []weather.Point{{Time: base.Add(2 * time.Hour), Temperature: &temp, Precipitation: &rain}}
+	now = base
+	api.Service = weather.NewService(nil, weatherStore{f}, clock)
+	now = base.Add(time.Hour + time.Nanosecond)
+	coverage, points = read()
+	p := points[at(base.Add(2*time.Hour))].(map[string]any)
+	if p["precipitation"] != nil || coverage["precipitation"] != nil || p["temperature"] != 5.0 {
+		t.Fatal("elapsed interval or remaining temperature incorrect", p, coverage)
+	}
+}
+
+func TestPrecipitationCoverageAfterGapAndOffHour(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	rain, temp := 0.3, 5.0
+	f := &weather.Forecast{AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []weather.Point{
+			{Time: now.Add(time.Hour), Temperature: &temp},
+			{Time: now.Add(3 * time.Hour), Precipitation: &rain},
+			{Time: now.Add(3*time.Hour + 30*time.Minute), Precipitation: &rain},
+			{Time: now.Add(6 * time.Hour), Temperature: &temp},
+		}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	var response map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	edited := response["edited"].(map[string]any)
+	coverage := edited["coverage"].(map[string]any)
+	if coverage["precipitation"] != "2026-12-08T15:00:00Z" || coverage["temperature"] != "2026-12-08T18:00:00Z" {
+		t.Fatalf("coverage: %v", coverage)
+	}
+	byTime := map[string]any{}
+	for _, raw := range edited["points"].([]any) {
+		p := raw.(map[string]any)
+		byTime[p["time"].(string)] = p["precipitation"]
+	}
+	if byTime["2026-12-08T15:00:00Z"] != 0.3 || byTime["2026-12-08T15:30:00Z"] != nil || byTime["2026-12-08T14:00:00Z"] != nil {
+		t.Fatalf("unexpected values: %v", byTime)
 	}
 }
 

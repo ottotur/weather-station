@@ -248,12 +248,134 @@ test('erillisten lähdejaksojen väli säilyy puuttuvina UTC-tunteina', async ({
   await expect(rows.nth(0)).toContainText('UTC+3');
   await expect(rows.nth(1)).toContainText('UTC+2');
   for (const index of [1, 2, 3]) {
-    await expect(rows.nth(index).locator('td')).toHaveCount(8);
-    await expect(rows.nth(index).locator('td').filter({ hasText: 'Puuttuu' })).toHaveCount(8);
+    await expect(rows.nth(index).locator('td')).toHaveCount(9);
+    await expect(rows.nth(index).locator('td').filter({ hasText: 'Puuttuu' })).toHaveCount(9);
   }
   await expect(rows.nth(4).locator('td').nth(5)).toHaveText('9');
   await section.getByLabel('Edited', { exact: true }).check();
   await expect(rows).toHaveCount(1);
+});
+
+test('tuntisade näyttää Suomen ajan vuorokausirajat ja toistuvan tunnin', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-07T20:00:00Z',
+    points: [
+      { ...forecast.points[0], time: '2026-12-07T22:00:00Z', precipitation: 0.3 },
+      { ...forecast.points[0], time: '2026-12-08T00:00:00Z', precipitation: 0.3 }
+    ]
+  };
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
+  await page.goto('/');
+  const rows = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' }).locator('tbody tr');
+  await expect(rows.nth(0).locator('td').last()).toContainText('7.12. klo 23.00 UTC+2 – 8.12. klo 00.00 UTC+2: 0,3 mm');
+  await expect(rows.nth(2).locator('td').last()).toContainText('8.12. klo 01.00 UTC+2 – 8.12. klo 02.00 UTC+2: 0,3 mm');
+});
+
+test('syksyn toistuvan sadejakson UTC-siirtymät erotetaan', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-10-24T22:00:00Z',
+    points: [
+      { ...forecast.points[0], time: '2026-10-25T00:00:00Z', precipitation: 0.3 },
+      { ...forecast.points[0], time: '2026-10-25T01:00:00Z', precipitation: 0.3 }
+    ]
+  };
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
+  await page.goto('/');
+  const rows = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' }).locator('tbody tr');
+  await expect(rows.nth(0).locator('td').last()).toContainText('UTC+3');
+  await expect(rows.nth(1).locator('td').last()).toContainText('UTC+3 – 25.10. klo 03.00 UTC+2');
+});
+
+test('nolla, sadeaukot ja erillinen kattavuus säilyvät tuulivalinnasta riippumatta', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-08T11:59:00Z', fetchError: true,
+    coverage: { ...forecast.coverage, temperature: '2026-12-08T18:00:00Z', precipitation: '2026-12-08T15:00:00Z' },
+    points: [
+      { ...forecast.points[0], time: '2026-12-08T13:00:00Z', precipitation: 0 },
+      { ...forecast.points[0], time: '2026-12-08T14:00:00Z', precipitation: null },
+      { ...forecast.points[0], time: '2026-12-08T15:00:00Z', precipitation: 0.3 },
+      { ...forecast.points[0], time: '2026-12-08T18:00:00Z', precipitation: null }
+    ]
+  };
+  const harmonie = {
+    ...forecast, points: [{ ...forecast.points[0], time: '2026-12-08T16:00:00Z', windSpeed: 9 }]
+  };
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: { ...api(edited), harmonie } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const rows = section.locator('tbody tr');
+  await expect(rows.nth(0).locator('td').last()).toContainText('0 mm');
+  await expect(rows.nth(1).locator('td').last()).toHaveText('Puuttuu');
+  await expect(rows.nth(2).locator('td').last()).toContainText('0,3 mm');
+  await expect(rows.nth(3).locator('td').last()).toHaveText('Puuttuu');
+  await expect(rows.nth(3)).toContainText('9');
+  await expect(section.getByText('Edited Tuntisade: viimeinen arvo 8.12. klo 17.00 UTC+2 (alle 48 h)')).toBeVisible();
+  await expect(section.getByText('Edited Lämpötila: viimeinen arvo 8.12. klo 20.00 UTC+2 (alle 48 h)')).toBeVisible();
+  for (const choice of ['HARMONIE', 'Edited', 'Molemmat']) {
+    await section.getByLabel(choice, { exact: true }).check();
+    await expect(section.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
+    await expect(rows.nth(2).locator('td').last()).toContainText('0,3 mm');
+  }
+});
+
+test('sade vanhenee ilman uutta vastausta ennen saman rivin muita arvoja', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-08T11:59:50Z',
+    coverage: { ...forecast.coverage, temperature: '2026-12-08T13:00:00Z' },
+    points: [{ ...forecast.points[0], time: '2026-12-08T13:00:00Z', precipitation: 0.3 }]
+  };
+  await page.clock.install({ time: new Date(edited.serverTime) });
+  let requests = 0;
+  await page.route('**/api/weather/cottage', route => {
+    requests++;
+    return route.fulfill({ json: api(edited) });
+  });
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const row = section.locator('tbody tr').first();
+  await expect(row.locator('td').last()).toContainText('0,3 mm');
+  await page.clock.fastForward('00:11');
+  await expect(row.locator('td').last()).toHaveText('Puuttuu');
+  await expect(section.getByText('Edited Tuntisade: ei tulevia arvoja')).toBeVisible();
+  await expect(row).toContainText('5');
+  await expect(row).toContainText('6,9');
+  expect(requests).toBe(1);
+});
+
+test('vanha version 2 vastaus ilman sadekenttää säilyttää muut tiedot', async ({ page }) => {
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(forecast) }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const row = section.locator('tbody tr').first();
+  await expect(row.locator('td').last()).toHaveText('Puuttuu');
+  await expect(section.getByText('Edited Tuntisade: ei tulevia arvoja')).toBeVisible();
+  await expect(row).toContainText('5');
+  await expect(row).toContainText('6,9');
+});
+
+test('tuntisadesarake on luettavissa mobiilin taulukkovierityksessä', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-08T11:00:00Z',
+    points: [{ ...forecast.points[0], time: '2026-12-08T13:00:00Z', precipitation: 0.3 }]
+  };
+  await page.setViewportSize({ width: 360, height: 768 });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
+  await page.goto('/');
+  const tableRegion = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
+  await tableRegion.focus();
+  for (let i = 0; i < 50; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(() => tableRegion.evaluate(el => el.scrollLeft > 0)).toBe(true);
+  await tableRegion.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  const rain = tableRegion.locator('tbody tr').first().locator('td').last();
+  await expect(rain).toContainText('0,3 mm');
+  const bounds = await rain.evaluate(el => {
+    const cell = el.getBoundingClientRect();
+    const region = el.closest('[role=region]')!.getBoundingClientRect();
+    return { cellLeft: cell.left, cellRight: cell.right, regionLeft: region.left, regionRight: region.right };
+  });
+  expect(bounds.cellLeft).toBeGreaterThanOrEqual(bounds.regionLeft - 1);
+  expect(bounds.cellRight).toBeLessThanOrEqual(bounds.regionRight + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('puuttuvan lähteen viiteaikaa ei päätellä toisen lähteen ajoista', async ({ page }) => {
