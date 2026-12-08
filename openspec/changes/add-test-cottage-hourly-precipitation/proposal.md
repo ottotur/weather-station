@@ -1,6 +1,6 @@
 # Proposal
 
-**Ehdotus – tuntisateen tulkinta on sovittu; vaatimusdelta, tekninen suunnitelma ja toteutustehtävät ovat vielä tekemättä.**
+Katso [vaatimusdelta](specs/cottage-weather-forecast/spec.md), [tekninen suunnitelma](design.md) ja [toteutustehtävät](tasks.md).
 
 ## Why
 
