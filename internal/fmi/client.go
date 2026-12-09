@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"weather-station/internal/waterlevel"
@@ -115,7 +117,11 @@ func (c *Client) CottageSourceForecast(ctx context.Context, now time.Time, sourc
 	if err != nil {
 		return nil, err
 	}
-	return parseWeatherSource(data, now, c.CottageLocation, source)
+	forecast, err := parseWeatherSource(data, now, c.CottageLocation, source)
+	if err != nil && source == "edited" && strings.HasPrefix(err.Error(), "invalid FeelsLike metadata:") {
+		log.Printf("Edited forecast rejected: %v", err)
+	}
+	return forecast, err
 }
 
 // CottageSource adapts one FMI dataset to the independent weather service.

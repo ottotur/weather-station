@@ -31,16 +31,19 @@ type weatherUnits struct {
 type editedWeatherUnits struct {
 	weatherUnits
 	Precipitation string `json:"precipitation"`
+	FeelsLike     string `json:"feelsLike"`
 }
 
 type editedWeatherCoverage struct {
 	weatherCoverage
 	Precipitation *time.Time `json:"precipitation"`
+	FeelsLike     *time.Time `json:"feelsLike"`
 }
 
 type editedWeatherPoint struct {
 	weather.Point
 	Precipitation *float64 `json:"precipitation"`
+	FeelsLike     *float64 `json:"feelsLike"`
 }
 
 type weatherMetadata struct {
@@ -165,7 +168,7 @@ func editedWeather(snapshot weather.Snapshot, now time.Time) editedWeatherRespon
 	currentHourStart := now.UTC().Truncate(time.Hour)
 	windowEnd := now.Add(48 * time.Hour)
 	editedPoints := make([]editedWeatherPoint, 0, len(points))
-	var precipitationCoverage *time.Time
+	var precipitationCoverage, feelsLikeCoverage *time.Time
 	for _, p := range points {
 		rain := p.Precipitation
 		isHourly := p.Time.Equal(p.Time.Truncate(time.Hour))
@@ -178,12 +181,16 @@ func editedWeather(snapshot weather.Snapshot, now time.Time) editedWeatherRespon
 			t := p.Time
 			precipitationCoverage = &t
 		}
-		editedPoints = append(editedPoints, editedWeatherPoint{p, rain})
+		if p.FeelsLike != nil {
+			t := p.Time
+			feelsLikeCoverage = &t
+		}
+		editedPoints = append(editedPoints, editedWeatherPoint{p, rain, p.FeelsLike})
 	}
 	return editedWeatherResponse{
-		Units:              editedWeatherUnits{weatherUnits{weather.ForecastUnits(), "index"}, "mm"},
+		Units:              editedWeatherUnits{weatherUnits{weather.ForecastUnits(), "index"}, "mm", "degC"},
 		weatherSourceState: sourceState(snapshot, now),
-		Coverage:           editedWeatherCoverage{coverage, precipitationCoverage},
+		Coverage:           editedWeatherCoverage{coverage, precipitationCoverage, feelsLikeCoverage},
 		Points:             editedPoints,
 		Source:             sourceInfo("Edited-ennuste"),
 	}
@@ -193,6 +200,7 @@ func harmonieWeather(snapshot weather.Snapshot, now time.Time) harmonieWeatherRe
 	points, coverage := weatherPoints(snapshot.Forecast, now, harmonieGaps)
 	for i := range points {
 		points[i].Precipitation = nil
+		points[i].FeelsLike = nil
 	}
 	return harmonieWeatherResponse{
 		Units:              weatherUnits{weather.ForecastUnits(), "index"},
