@@ -49,6 +49,12 @@ ennusteesta. Taulukkoa voi vierittää vaakasuunnassa myös näppäimistöllä.
 Ajat ovat Suomen paikallisaikaa ja näyttävät UTC-siirtymän: esimerkiksi
 kesäajan päättyessä kahden saman kellonajan siirtymät eroavat toisistaan.
 
+Editedin ennustettu vuorokausisadekertymä näyttää Suomen kalenteripäivän ja
+sen koko päivän ennustetun sademäärän millimetreinä, ei toteutunutta sadetta.
+Vain kokonaan katetut tulevat päivät näytetään; keskiyöllä alkanut päivä
+poistuu. Puuttuva kertymä ei ole sama asia kuin sateettoman päivän 0 mm.
+Kertymän viiteaika ja häiriötila ovat Editedin tiedot tuulivalinnasta riippumatta.
+
 Mallin viiteajan ikä yli 12 tuntia merkitsee ennusteen vanhentuneeksi.
 Hakuhäiriö näkyy siitä riippumatta; aiempi kelvollinen ennuste säilyy.
 Paikallisen yhteyden katkoksessa viimeksi saadun tiedon tuoreutta ei voi

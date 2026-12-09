@@ -102,6 +102,11 @@ UTC-tunnin alusta palvelinaikaan + 48 h ulottuvaan ikkunaan, palautetaan
 numeroina; muut ovat `null`. Kuluva tunti näkyy päättymiseensä asti, ja sen
 arvo kuvaa koko tuntia, ei jäljellä olevan ajan sadetta. Aito
 nolla on numero. Sateelle ei lisätä omia rivejä.
+Editedin `dailyPrecipitation` sisältää aikajärjestyksessä vain täydet tulevat
+Suomen kalenterivuorokaudet: `date` on `YYYY-MM-DD` ja `amount` on ennustettu
+millimetrimäärä ilman esityspyöristystä. Päivä edellyttää jokaista sen 23, 24
+tai 25 yksilöllisestä tuntijaksosta. Jos päiviä ei ole, kenttä on `[]`;
+sateeton täysi päivä saa numeerisen arvon `0`. HARMONIE ei sisällä kenttää.
 Rajapintatestin ensimmäinen Edited-piste esimerkiksi on
 `{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3,"feelsLike":null}`.
 
@@ -120,6 +125,7 @@ lyhennetty esimerkissä):
     "metadata": {"returned": {"latitude": 60.43432, "longitude": 26.68783}, "analysisTime": "2026-11-17T17:00:00Z", "resultTime": "2026-11-17T17:10:00Z", "fetchedAt": "2026-11-17T18:00:00Z"},
     "coverage": {"temperature": "2026-11-17T19:00:00Z", "windSpeed": "2026-11-17T19:00:00Z", "windGust": null, "windDirection": null, "weatherSymbol": null, "precipitation": "2026-11-17T19:00:00Z"},
     "points": [{"time": "2026-11-17T19:00:00Z", "temperature": 5, "windSpeed": 4, "windGust": null, "windDirection": null, "weatherSymbol": null, "precipitation": 0.3}],
+    "dailyPrecipitation": [],
     "source": {"name": "Ilmatieteen laitos", "dataset": "Edited-ennuste", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"}
   },
   "harmonie": {

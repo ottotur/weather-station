@@ -334,7 +334,8 @@ func TestWeatherSourceJSONContract(t *testing.T) {
 	    "attempt":{"lastAttemptAt":null,"result":"pending","errorCode":null},
 	    "metadata":{"returned":{"latitude":60.434318,"longitude":26.687825},"analysisTime":"2026-12-08T11:00:00Z","resultTime":"2026-12-08T12:00:00Z","fetchedAt":"2026-12-08T12:00:00Z"},
 	    "coverage":{"temperature":"2026-12-08T14:00:00Z","windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":"2026-12-08T13:00:00Z","feelsLike":null},
-	    "points":[{"time":"2026-12-08T13:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0,"feelsLike":null},{"time":"2026-12-08T14:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":null,"feelsLike":null}],
+ 	    "points":[{"time":"2026-12-08T13:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0,"feelsLike":null},{"time":"2026-12-08T14:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":null,"feelsLike":null}],
+ 	    "dailyPrecipitation":[],
 	    "source":{"name":"Ilmatieteen laitos","dataset":"Edited-ennuste","licence":"CC BY 4.0","licenceUrl":"https://creativecommons.org/licenses/by/4.0/"}
 	  },
 	  "harmonie": {

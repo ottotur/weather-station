@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"time"
+	_ "time/tzdata"
 
 	"weather-station/internal/weather"
 )
@@ -46,6 +48,57 @@ type editedWeatherPoint struct {
 	FeelsLike     *float64 `json:"feelsLike"`
 }
 
+type dailyPrecipitation struct {
+	Date   string  `json:"date"`
+	Amount float64 `json:"amount"`
+}
+
+func dailyRain(points []editedWeatherPoint, now time.Time) []dailyPrecipitation {
+	result := []dailyPrecipitation{}
+	location, err := time.LoadLocation("Europe/Helsinki")
+	if err != nil {
+		return result
+	}
+	type hour struct {
+		count int
+		value float64
+		valid bool
+	}
+	hours := make(map[int64]hour)
+	for _, p := range points {
+		key := p.Time.Unix()
+		if !p.Time.Equal(p.Time.Truncate(time.Hour)) {
+			continue
+		}
+		h := hours[key]
+		h.count++
+		if p.Precipitation != nil && *p.Precipitation >= 0 && !math.IsNaN(*p.Precipitation) && !math.IsInf(*p.Precipitation, 0) {
+			h.value = *p.Precipitation
+			h.valid = true
+		}
+		hours[key] = h
+	}
+	local := now.In(location)
+	start := time.Date(local.Year(), local.Month(), local.Day()+1, 0, 0, 0, 0, location)
+	for start.Before(now.Add(48 * time.Hour)) {
+		end := start.AddDate(0, 0, 1)
+		amount, complete := 0.0, true
+		for at := start.Add(time.Hour); !at.After(end); at = at.Add(time.Hour) {
+			h := hours[at.Unix()]
+			if h.count != 1 || !h.valid {
+				complete = false
+				break
+			}
+			amount += h.value
+		}
+		if complete {
+			result = append(result, dailyPrecipitation{start.Format("2006-01-02"), amount})
+		}
+		start = end
+	}
+	return result
+}
+
 type weatherMetadata struct {
 	Returned     weather.Location `json:"returned"`
 	AnalysisTime time.Time        `json:"analysisTime"`
@@ -71,9 +124,10 @@ type weatherSourceInfo struct {
 type editedWeatherResponse struct {
 	Units editedWeatherUnits `json:"units"`
 	weatherSourceState
-	Coverage editedWeatherCoverage `json:"coverage"`
-	Points   []editedWeatherPoint  `json:"points"`
-	Source   weatherSourceInfo     `json:"source"`
+	Coverage           editedWeatherCoverage `json:"coverage"`
+	Points             []editedWeatherPoint  `json:"points"`
+	DailyPrecipitation []dailyPrecipitation  `json:"dailyPrecipitation"`
+	Source             weatherSourceInfo     `json:"source"`
 }
 
 type harmonieWeatherResponse struct {
@@ -192,6 +246,7 @@ func editedWeather(snapshot weather.Snapshot, now time.Time) editedWeatherRespon
 		weatherSourceState: sourceState(snapshot, now),
 		Coverage:           editedWeatherCoverage{coverage, precipitationCoverage, feelsLikeCoverage},
 		Points:             editedPoints,
+		DailyPrecipitation: dailyRain(editedPoints, now),
 		Source:             sourceInfo("Edited-ennuste"),
 	}
 }

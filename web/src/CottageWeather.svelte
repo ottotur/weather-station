@@ -12,6 +12,7 @@
     metadata: { analysisTime: string; resultTime: string; fetchedAt: string } | null;
     coverage: Record<Field | 'weatherSymbol', string | null> & { feelsLike?: string | null };
     points: Point[];
+    dailyPrecipitation?: { date: string; amount: number }[];
   };
   type Forecast = {
     schemaVersion: number;
@@ -34,6 +35,7 @@
     hour: '2-digit', minute: '2-digit', timeZoneName: 'shortOffset'
   });
   const formatTime = (value: string) => date.format(new Date(value));
+  const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit' });
   const valueText = (value: number | null) => value === null ? 'Puuttuu' : value.toLocaleString('fi-FI', { maximumFractionDigits: 2 });
   const rainValue = (point: Point | undefined) => {
     if (!point || point.precipitation == null || !Number.isFinite(point.precipitation) || point.precipitation < 0) return null;
@@ -56,6 +58,7 @@
   let pending = false;
   let choice: WindChoice = $state('both');
   let visibleSources: SourceKey[] = $derived(choice === 'both' ? ['edited', 'harmonie'] : [choice]);
+  let dailyRain = $derived.by(() => (data?.edited.dailyPrecipitation ?? []).filter(day => day.date > localDay.format(new Date(currentTime))));
   let rows = $derived.by(() => {
     if (!data) return [];
     const points = new Map<number, { time: string; edited?: Point; harmonie?: Point }>();
@@ -162,6 +165,16 @@
       {#if fetchError(source)}<p>{names[sourceKey]}-ennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
       {#if source.attempt.errorCode === 'cache_durability_uncertain'}<p>{names[sourceKey]}: tallennuksen pysyvyys on epävarma.</p>{/if}
     {/each}
+    <h3>Editedin ennustettu vuorokausisadekertymä</h3>
+    {#if dailyRain.length}
+      <ul>
+        {#each dailyRain as day}
+          <li>{day.date}: {day.amount.toLocaleString('fi-FI', { maximumFractionDigits: 20 })} mm</li>
+        {/each}
+      </ul>
+    {:else}
+      <p>Täysien tulevien vuorokausien sadekertymiä ei ole saatavilla.</p>
+    {/if}
     {#if rows.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
     <h3>Ennusteen kattavuus</h3>
     <p>Kattavuus voi olla alle 48 tuntia; puuttuvia arvoja tai tunteja ei arvioida.</p>
