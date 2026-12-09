@@ -1,7 +1,10 @@
 package httpapi
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"weather-station/internal/cache"
+	"weather-station/internal/fmi"
 	"weather-station/internal/weather"
 )
 
@@ -97,7 +102,7 @@ func TestCottageWeatherAPIEmpty(t *testing.T) {
 		}
 		expectedCoverage := 5
 		if name == "edited" {
-			expectedCoverage++
+			expectedCoverage += 2
 			if v, ok := coverage["precipitation"]; !ok || v != nil || source["units"].(map[string]any)["precipitation"] != "mm" {
 				t.Fatalf("missing precipitation coverage or unit: %s", w.Body.String())
 			}
@@ -109,6 +114,130 @@ func TestCottageWeatherAPIEmpty(t *testing.T) {
 		if err != nil || !deadline.Equal(now.Add(2*time.Hour)) {
 			t.Fatalf("unexpected empty-start fetch deadline: %v, %v", deadline, err)
 		}
+	}
+}
+
+func TestEditedFeelsLikeAPI(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	temp, zero, negative, wind := 5.0, 0.0, -3.2, 4.0
+	f := &weather.Forecast{AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []weather.Point{
+			{Time: now.Add(-time.Hour), Temperature: &temp, FeelsLike: &negative},
+			{Time: now, Temperature: &temp, FeelsLike: &zero},
+			{Time: now.Add(time.Hour), Temperature: &temp, FeelsLike: &negative},
+			{Time: now.Add(2 * time.Hour), Temperature: &temp, WindSpeed: &wind},
+			{Time: now.Add(48 * time.Hour), WindSpeed: &wind},
+			{Time: now.Add(49 * time.Hour), FeelsLike: &negative},
+		}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Harmonie: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+	read := func() map[string]any {
+		w := httptest.NewRecorder()
+		api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		var result map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	result := read()
+	edited := result["edited"].(map[string]any)
+	points := edited["points"].([]any)
+	if result["schemaVersion"] != float64(2) || edited["units"].(map[string]any)["feelsLike"] != "degC" ||
+		edited["coverage"].(map[string]any)["feelsLike"] != "2026-12-08T13:00:00Z" ||
+		points[0].(map[string]any)["feelsLike"] != zero || points[1].(map[string]any)["feelsLike"] != negative ||
+		points[2].(map[string]any)["feelsLike"] != nil || len(points) != 49 {
+		t.Fatalf("unexpected edited response: %+v", edited)
+	}
+	h := result["harmonie"].(map[string]any)
+	if _, ok := h["units"].(map[string]any)["feelsLike"]; ok {
+		t.Fatal("HARMONIE units contain feelsLike")
+	}
+	if _, ok := h["coverage"].(map[string]any)["feelsLike"]; ok {
+		t.Fatal("HARMONIE coverage contains feelsLike")
+	}
+	if _, ok := h["points"].([]any)[0].(map[string]any)["feelsLike"]; ok {
+		t.Fatal("HARMONIE point contains feelsLike")
+	}
+	f.Points[4].FeelsLike = &zero
+	edited = read()["edited"].(map[string]any)
+	points = edited["points"].([]any)
+	last := points[len(points)-1].(map[string]any)
+	if last["time"] != "2026-12-10T12:00:00Z" || last["feelsLike"] != zero ||
+		edited["coverage"].(map[string]any)["feelsLike"] != "2026-12-10T12:00:00Z" {
+		t.Fatalf("48-hour feels-like boundary not included: %+v", edited)
+	}
+	f.Points[4].FeelsLike = nil
+	f.Points[5].FeelsLike = nil
+	now = now.Add(2 * time.Hour)
+	edited = read()["edited"].(map[string]any)
+	if edited["coverage"].(map[string]any)["feelsLike"] != nil {
+		t.Fatalf("past feels-like coverage retained: %+v", edited)
+	}
+}
+
+func TestEditedFeelsLikeMetadataFailurePreservesForecast(t *testing.T) {
+	data, err := os.ReadFile("../fmi/testdata/edited-precipitation-sample.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(data)
+	field := `<swe:field name="FeelsLike" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=FeelsLike&amp;language=eng"/>`
+	s = strings.Replace(s, "</swe:DataRecord>", field+"\n</swe:DataRecord>", 1)
+	start := strings.Index(s, "<gml:doubleOrNilReasonTupleList>")
+	end := strings.Index(s, "</gml:doubleOrNilReasonTupleList>")
+	lines := strings.Split(s[start:end], "\n")
+	for i := 1; i < len(lines); i++ {
+		if len(strings.Fields(lines[i])) == 6 {
+			lines[i] += " -3.25"
+		}
+	}
+	s = s[:start] + strings.Join(lines, "\n") + s[end:]
+	invalid := strings.Replace(s, "param=FeelsLike&amp;language=eng", "param=Wrong&amp;language=eng", 1)
+	body := s
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
+	defer server.Close()
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	store := cache.CottageSourceStore{Store: cache.Store{Dir: t.TempDir()}, Source: "edited"}
+	service := weather.NewService(fmi.CottageSource{Client: fmi.NewClient(server.URL), Name: "edited"}, store, clock)
+	service.Refresh(context.Background())
+	old := service.Snapshot()
+	if old.Attempt.Result != "success" || old.Forecast == nil {
+		t.Fatalf("initial fetch failed: %+v", old)
+	}
+	body = invalid
+	now = now.Add(30 * time.Minute)
+	var logs bytes.Buffer
+	writer := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(writer)
+	service.Refresh(context.Background())
+	w := httptest.NewRecorder()
+	CottageWeatherAPI{Service: service, Now: clock}.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	var response struct {
+		Edited struct {
+			FetchError bool                  `json:"fetchError"`
+			Status     string                `json:"status"`
+			Attempt    weather.Attempt       `json:"attempt"`
+			Metadata   weatherMetadata       `json:"metadata"`
+			Coverage   editedWeatherCoverage `json:"coverage"`
+			Points     []editedWeatherPoint  `json:"points"`
+		} `json:"edited"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	e := response.Edited
+	last := old.Forecast.Points[len(old.Forecast.Points)-1].Time
+	if !e.FetchError || e.Status != old.Status(now) || e.Attempt.Result != "error" || e.Attempt.At == nil || !e.Attempt.At.Equal(now) ||
+		!e.Metadata.FetchedAt.Equal(old.Forecast.FetchedAt) || !e.Metadata.AnalysisTime.Equal(old.Forecast.AnalysisTime) ||
+		!e.Metadata.ResultTime.Equal(old.Forecast.ResultTime) || e.Coverage.FeelsLike == nil || !e.Coverage.FeelsLike.Equal(last) ||
+		len(e.Points) == 0 || e.Points[0].FeelsLike == nil || *e.Points[0].FeelsLike != -3.25 {
+		t.Fatalf("failure lost forecast: %s", w.Body.String())
+	}
+	if !strings.Contains(logs.String(), "invalid FeelsLike metadata") || !strings.Contains(logs.String(), "param=FeelsLike") || !strings.Contains(logs.String(), "param=Wrong") {
+		t.Fatalf("missing diagnostic: %s", logs.String())
 	}
 }
 
@@ -164,7 +293,7 @@ func TestEditedPrecipitationAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const example = `{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3}`
+	const example = `{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3,"feelsLike":null}`
 	if !strings.Contains(string(doc), example) || !strings.Contains(w.Body.String(), example) {
 		t.Fatalf("API documentation example differs from response: %s", w.Body.String())
 	}
@@ -200,12 +329,12 @@ func TestWeatherSourceJSONContract(t *testing.T) {
 	  "schemaVersion": 2, "serverTime": "2026-12-08T12:00:00Z",
 	  "requested": {"latitude": 60.434318, "longitude": 26.687825},
 	  "edited": {
-	    "units": {"temperature":"degC","windSpeed":"m/s","windGust":"m/s","windDirection":"deg","weatherSymbol":"index","precipitation":"mm"},
+	    "units": {"temperature":"degC","windSpeed":"m/s","windGust":"m/s","windDirection":"deg","weatherSymbol":"index","precipitation":"mm","feelsLike":"degC"},
 	    "status":"fresh","fetchError":false,"fetchErrorAt":"2026-12-08T14:00:00Z",
 	    "attempt":{"lastAttemptAt":null,"result":"pending","errorCode":null},
 	    "metadata":{"returned":{"latitude":60.434318,"longitude":26.687825},"analysisTime":"2026-12-08T11:00:00Z","resultTime":"2026-12-08T12:00:00Z","fetchedAt":"2026-12-08T12:00:00Z"},
-	    "coverage":{"temperature":"2026-12-08T14:00:00Z","windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":"2026-12-08T13:00:00Z"},
-	    "points":[{"time":"2026-12-08T13:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0},{"time":"2026-12-08T14:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":null}],
+	    "coverage":{"temperature":"2026-12-08T14:00:00Z","windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":"2026-12-08T13:00:00Z","feelsLike":null},
+	    "points":[{"time":"2026-12-08T13:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0,"feelsLike":null},{"time":"2026-12-08T14:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":null,"feelsLike":null}],
 	    "source":{"name":"Ilmatieteen laitos","dataset":"Edited-ennuste","licence":"CC BY 4.0","licenceUrl":"https://creativecommons.org/licenses/by/4.0/"}
 	  },
 	  "harmonie": {

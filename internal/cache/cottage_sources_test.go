@@ -47,6 +47,42 @@ func TestEditedPrecipitationRestartAndLegacy(t *testing.T) {
 	}
 }
 
+func TestEditedFeelsLikeRestartAndLegacy(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	temp, feels, wind := 5.0, -2.0, 3.0
+	base := Store{Dir: t.TempDir()}
+	edited := CottageSourceStore{Store: base, Source: "edited"}
+	harmonie := CottageSourceStore{Store: base, Source: "harmonie"}
+	f := cottageForecastFixture(now, weather.Point{Time: now.Add(time.Hour), Temperature: &temp, WindSpeed: &wind, FeelsLike: &feels})
+	if err := edited.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	service := weather.NewService(nil, edited, func() time.Time { return now })
+	got := service.Snapshot().Forecast
+	if !reflect.DeepEqual(got, f) {
+		t.Fatalf("restart: got %+v want %+v", got, f)
+	}
+	*got.Points[0].FeelsLike = 100
+	if *service.Snapshot().Forecast.Points[0].FeelsLike != feels {
+		t.Fatal("snapshot shares feels-like pointer")
+	}
+	if err := harmonie.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	h, err := harmonie.LoadCottageWeather()
+	if err != nil || h.Points[0].FeelsLike != nil || h.Points[0].Temperature != nil || *h.Points[0].WindSpeed != wind {
+		t.Fatalf("non-wind data leaked: %+v %v", h, err)
+	}
+	f.Points[0].FeelsLike = nil
+	if err := edited.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := edited.LoadCottageWeather()
+	if err != nil || !reflect.DeepEqual(legacy, f) {
+		t.Fatalf("legacy cache changed: %+v %v", legacy, err)
+	}
+}
+
 func TestCottageSourceCachesAndLegacy(t *testing.T) {
 	now := time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)
 	temp, wind, symbol := 5.0, 8.0, 32

@@ -14,9 +14,22 @@ identity and failure behavior where applicable; an element's presence or a
 passing test count alone does not establish those outcomes. Report missing or
 insufficient evidence as a Spec finding and cite the requirement and test.
 
-After a fix, agree on the follow-up review's scope with the user. Review the
-fix and its affected behavior against the original finding and relevant
-requirements; expand the scope if the fix or new evidence warrants it. State
-the reviewed range and whether the original finding is resolved. An unresolved
-blocking finding or a new blocking finding prevents a passing review; otherwise
-report the outcome and leave discretionary improvements to the user's judgment.
+## Blocking findings loop
+
+Unless the user requests a review without changes, resolve all Before PR
+findings without waiting for a separate fix request:
+
+1. Tell the user what will be fixed and why, then fix the findings and run
+   applicable tests.
+2. Review the fix and its affected behavior against the original findings and
+   relevant requirements. State the reviewed range and whether each original
+   finding is resolved; expand the scope if the fix or new evidence warrants it.
+3. If any blocking finding remains or a new one appears, repeat the loop.
+   Stop and ask the user when a fix requires a product or architecture decision
+   outside the agreed scope, or when progress is blocked.
+4. Once no blocking findings remain, run applicable final checks. Report their
+   results, including failures and checks not run. Do not claim a passing review
+   while a blocking finding or required check remains unresolved.
+
+Present all discretionary findings together at the end, with their impact and
+recommendations. Leave their implementation to the user's decision.

@@ -235,8 +235,8 @@ test('tuulilähteen valinta säilyy ja vertailu kohdistuu UTC-hetkeen', async ({
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('6,9');
   await expect(rows.nth(0)).toContainText('15');
-  await expect(rows.nth(0).locator('td').nth(3)).toHaveText('Puuttuu');
-  await expect(rows.nth(0).locator('td').nth(6)).toHaveText('15');
+  await expect(rows.nth(0).locator('td').nth(4)).toHaveText('Puuttuu');
+  await expect(rows.nth(0).locator('td').nth(7)).toHaveText('15');
   await expect(rows.nth(1)).toContainText('UTC+2');
   await expect(rows.nth(1)).toContainText('Puuttuu');
   await expect(rows.nth(2)).toContainText('11');
@@ -263,10 +263,10 @@ test('erillisten lähdejaksojen väli säilyy puuttuvina UTC-tunteina', async ({
   await expect(rows.nth(0)).toContainText('UTC+3');
   await expect(rows.nth(1)).toContainText('UTC+2');
   for (const index of [1, 2, 3]) {
-    await expect(rows.nth(index).locator('td')).toHaveCount(9);
-    await expect(rows.nth(index).locator('td').filter({ hasText: 'Puuttuu' })).toHaveCount(9);
+    await expect(rows.nth(index).locator('td')).toHaveCount(10);
+    await expect(rows.nth(index).locator('td').filter({ hasText: 'Puuttuu' })).toHaveCount(10);
   }
-  await expect(rows.nth(4).locator('td').nth(5)).toHaveText('9');
+  await expect(rows.nth(4).locator('td').nth(6)).toHaveText('9');
   await section.getByLabel('Edited', { exact: true }).check();
   await expect(rows).toHaveCount(1);
 });
@@ -481,10 +481,48 @@ test('kuluva tuntisade säilyy loppuun ilman uutta onnistunutta vastausta', asyn
   await expect(section.getByText('0,3 mm', { exact: false })).toHaveCount(0);
   await expect(section.getByText('Edited Tuntisade: ei tulevia arvoja')).toBeVisible();
   await expect(row.locator('td').nth(1)).toHaveText('5');
-  await expect(row.locator('td').nth(2)).toHaveText('6,9');
+  await expect(row.locator('td').nth(3)).toHaveText('6,9');
   await page.clock.runFor(1_000);
   expect(await page.evaluate(() => new Date().toISOString())).toBe('2026-12-08T13:00:01.000Z');
   await expect(section.locator('tbody tr')).toHaveCount(0);
+});
+
+test('tuntumalämpötilan kattavuus etenee palvelinajasta yhteyskatkossa', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-08T12:00:00Z',
+    coverage: { ...forecast.coverage, feelsLike: '2026-12-08T12:01:00Z', windSpeed: '2026-12-08T13:00:00Z' },
+    points: [
+      { ...forecast.points[0], time: '2026-12-08T12:01:00Z', feelsLike: -2 },
+      { ...forecast.points[0], time: '2026-12-08T13:00:00Z', feelsLike: null, windSpeed: 9 }
+    ]
+  };
+  await page.clock.install({ time: new Date('2026-12-08T14:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-08T14:00:00Z'));
+  let requests = 0;
+  await page.route('**/api/weather/cottage', route => ++requests === 1 ? route.fulfill({ json: api(edited) }) : route.abort());
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  await section.getByLabel('Edited', { exact: true }).check();
+  await expect(section.getByText('−2', { exact: true })).toBeVisible();
+  await expect(section.getByText('Edited Tuntuu kuin: viimeinen arvo 8.12. klo 14.01 UTC+2 (alle 48 h)')).toBeVisible();
+  await expect(section.getByText('Edited Keskituuli: viimeinen arvo 8.12. klo 15.00 UTC+2 (alle 48 h)')).toBeVisible();
+  await page.clock.runFor(62_000);
+  await expect(section.getByText(/yhteys paikalliseen palvelimeen katkesi/)).toBeVisible();
+  await expect(section.getByText('−2', { exact: true })).toHaveCount(0);
+  await expect(section.getByText('Edited Tuntuu kuin: ei tulevia arvoja')).toBeVisible();
+  await expect(section.getByText('Edited Keskituuli: viimeinen arvo 8.12. klo 15.00 UTC+2 (alle 48 h)')).toBeVisible();
+  await expect(section.locator('tbody tr').last().locator('td').nth(3)).toHaveText('9');
+});
+
+test('vanha version 2 vastaus ilman tuntumalämpötilaa säilyttää muut tiedot', async ({ page }) => {
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(forecast) }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  await expect(section.getByText('Edited Tuntuu kuin: ei tulevia arvoja')).toBeVisible();
+  const row = section.locator('tbody tr').first();
+  await expect(row.locator('td').nth(1)).toHaveText('5');
+  await expect(row.locator('td').nth(2)).toHaveText('Puuttuu');
+  await expect(row.locator('td').nth(3)).toHaveText('6,9');
 });
 
 for (const scenario of precipitationWindowCases) {

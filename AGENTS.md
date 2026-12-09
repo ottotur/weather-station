@@ -44,3 +44,8 @@ For issue classification and readiness labels, use the mappings in
 
 Before codebase exploration or domain decisions, read the single-context
 consumer rules in `docs/agents/domain.md`.
+
+### Source evidence
+
+When relying on a live response for a persistent decision, read
+`docs/agents/source-evidence.md`.

@@ -3,14 +3,14 @@
   import { weatherSymbols } from './weatherSymbols';
 
   type Field = 'temperature' | 'windSpeed' | 'windGust' | 'windDirection';
-  type Point = { time: string; weatherSymbol: number | null; precipitation?: number | null } & Record<Field, number | null>;
+  type Point = { time: string; weatherSymbol: number | null; precipitation?: number | null; feelsLike?: number | null } & Record<Field, number | null>;
   type Source = {
     status: string;
     fetchError: boolean;
     fetchErrorAt: string;
     attempt: { result: string; errorCode: string | null };
     metadata: { analysisTime: string; resultTime: string; fetchedAt: string } | null;
-    coverage: Record<Field | 'weatherSymbol', string | null>;
+    coverage: Record<Field | 'weatherSymbol', string | null> & { feelsLike?: string | null };
     points: Point[];
   };
   type Forecast = {
@@ -168,6 +168,7 @@
     <p>Tuntisade kuvaa koko tunnin ennustettua sademäärää myös kuluvan tunnin aikana.</p>
     <ul>
       <li>Edited Lämpötila: {coverageText(data.edited, 'temperature')}</li>
+      <li>Edited Tuntuu kuin: {formatCoverage(data.edited.coverage.feelsLike)}</li>
       <li>Edited Säätila: {coverageText(data.edited, 'weatherSymbol')}</li>
       <li>Edited Tuntisade: {rainCoverage(data.edited)}</li>
       {#each visibleSources as key}
@@ -181,7 +182,7 @@
       <div class="table-scroll" role="region" aria-label="Sääennusteen tuntitaulukko" tabindex="0">
         <table>
           <caption>Sääennuste tunneittain · aika Suomessa</caption>
-          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th><th scope="col">Lämpötila (°C)</th>{#each visibleSources as key}{#each fields.filter(field => field.key !== 'temperature') as field}<th scope="col">{names[key]} {field.name} ({field.unit})</th>{/each}{/each}<th scope="col">Edited Tuntisade (mm)</th></tr></thead>
+          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th><th scope="col">Lämpötila (°C)</th><th scope="col">Tuntuu kuin (°C)</th>{#each visibleSources as key}{#each fields.filter(field => field.key !== 'temperature') as field}<th scope="col">{names[key]} {field.name} ({field.unit})</th>{/each}{/each}<th scope="col">Edited Tuntisade (mm)</th></tr></thead>
           <tbody>
             {#each rows as row}
               <tr><th scope="row">{formatTime(row.time)}</th>
@@ -190,6 +191,7 @@
                   {weatherSymbols[row.edited.weatherSymbol]}
                 {:else}Puuttuu{/if}</td>
                 <td>{valueText(row.edited?.temperature ?? null)}</td>
+                <td>{#if row.edited?.feelsLike != null && Number.isFinite(row.edited.feelsLike)}{valueText(row.edited.feelsLike)}{:else}Puuttuu{/if}</td>
                 {#each visibleSources as key}
                   {#each fields.filter(field => field.key !== 'temperature') as field}
                     <td>{valueText(row[key]?.[field.key] ?? null)}{#if field.key === 'windDirection' && row[key]?.windDirection === 180}{' etelästä'}{/if}</td>

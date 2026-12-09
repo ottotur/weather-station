@@ -96,6 +96,7 @@ func clone(f *Forecast) *Forecast {
 	for i := range result.Points {
 		p := &result.Points[i]
 		p.Temperature = copyValue(p.Temperature)
+		p.FeelsLike = copyValue(p.FeelsLike)
 		p.WindSpeed = copyValue(p.WindSpeed)
 		p.WindGust = copyValue(p.WindGust)
 		p.WindDirection = copyValue(p.WindDirection)

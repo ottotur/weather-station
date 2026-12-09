@@ -1,5 +1,57 @@
 # FMI:n tuntuu kuin -lämpötila avoimessa datassa
 
+## Edited: tarkistus ja hyväksyntää odottava lähdetulkinta 9.12.2026
+
+Käyttäjä päätti jatkaa oman selvityksensä perusteella pyytämättä FMI:ltä
+virallista vastausta. Alla erotetaan havaittu näyte oletuksista. **Tulkinta
+hyväksyttiin käyttäjän toimesta 9.12.2026 toteutuksen pohjaksi.** Yksittäinen
+näyte ei ole saatavuustakuu eikä vahvista
+yksikköä, menetelmää tai aikaleiman merkitystä.
+
+### Rajattu yhteishaku testimökkipisteestä
+
+- Haku tehtiin 2026-12-09 klo 16.49.37 UTC; HTTP-vastaus oli 200 ja
+  `FeatureCollection`-vastauksen `timeStamp` oli `2026-12-09T16:49:37Z`.
+- [Alkuperäinen rajattu XML-vastaus](evidence/edited-feelslike-2026-12-09.xml)
+  on Ilmatieteen laitoksen avointa dataa, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  SHA-256: `a68aca3aed8ef735de13e8f2610067e48d2cdfcec6099667e851371d27648dca`.
+- [Tarkka kysely](https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=GetFeature&storedquery_id=fmi%3A%3Aforecast%3A%3Aedited%3A%3Aweather%3A%3Ascandinavia%3A%3Apoint%3A%3Amultipointcoverage&latlon=60.434318%2C26.687825&parameters=Temperature%2CWeatherSymbol3%2CWindSpeedMS%2CWindDirection%2CHourlyMaximumGust%2CPrecipitation1h%2CFeelsLike&timestep=60&starttime=2026-12-09T16%3A00%3A00Z&endtime=2026-12-09T17%3A00%3A00Z)
+  pyysi yhden pisteen ja tunnin ikkunan. Vastaus palautti pyöristetyn pisteen
+  `60.43432, 26.68783`, säännön `Linear` ja seitsemän pyydettyä kenttää
+  pyydetyssä järjestyksessä.
+- `FeelsLike` oli seitsemäs `swe:field`; sen vastauksessa ilmoitettu viite oli
+  `https://opendata.fmi.fi/meta?observableProperty=forecast&param=FeelsLike&language=eng`.
+  Viitteen esiintyminen ei todista sen määritelmän saatavuutta tai yksikköä.
+- `analysisTime` oli `2026-12-09T16:40:00Z`, `resultTime`
+  `2026-12-09T16:44:41Z`. Näytteessä `Temperature` / `FeelsLike` oli
+  `-4.27` / `-8.195909` ajalle `2026-12-09T16:00:00Z` ja `-4.51` /
+  `-7.768657` ajalle `2026-12-09T17:00:00Z`. Muut pyydetyt kentät olivat
+  molemmilla riveillä mukana. Yhteishaku ja aikaleimakohdistus toimivat tässä
+  näytteessä; tämä ei vahvista laskennan aikajaksotulkintaa.
+
+### Oletukset ja rajat
+
+- Käyttäjän selvityksen perusteella `FeelsLike` tulkitaan laskennalliseksi
+  koetuksi lämpötilaksi, yksiköksi oletetaan °C ja arvo kohdistetaan suoraan
+  saman aikaleiman lämpötilaan. Näitä ei ole vahvistettu juuri Edited-WFS:lle
+  virallisella vastauksella tai näytteen metatiedoista.
+- [SmartMet Newbase -lähdekoodi](https://github.com/fmidev/smartmet-library-newbase/blob/master/newbase/NFmiMetMath.cpp)
+  on käyttäjän selvityksen menetelmäviite tuulen, kosteuden ja mahdollisen
+  säteilyn vaikutuksille sekä puuttuville syötteille. Ei ole vahvistettu,
+  käyttääkö Edited-WFS tätä funktiota tai välittääkö se säteilytiedon.
+  [TimeSeries-dokumentaatio](https://github.com/fmidev/smartmet-plugin-timeseries/blob/master/docs/Using-the-Timeseries-API.md)
+  ei yksin osoita WFS:n toteutuspolkua.
+- Puuttuva tai epäkelpo yksittäinen arvo käsitellään puuttuvana, ei nollana;
+  kokonaan puuttuva `FeelsLike`-kenttä ei yksin hylkää muuten kelvollista
+  ennustetta. Nämä ovat sovelluksen päätettyjä käsittelysääntöjä, eivät
+  vahvistus kaikista FMI:n poikkeustilanteista.
+- Näytteessä havaittu kenttäviite on ehdotettu hyväksyttäväksi ilman
+  ajonaikaista metatietohakua. Jos mukana olevan kentän viite myöhemmin
+  poikkeaa hyväksytystä tai yksikkö on ristiriitainen, uusi Edited-vastaus
+  hylätään, edellinen ennuste säilytetään ja käyttäjälle näytetään
+  Edited-hakuhäiriö. Viiteristiriidasta kirjataan lokiin syy sekä odotettu ja
+  saatu viite. Poikkeama ei itsessään todista suureen merkityksen muutosta.
+
 Selvitys 7.12.2026 (UTC). **Johtopäätös:** `FeelsLike` palautui suoraan
 numeerisena sekä HARMONIE-piste-ennusteen että säähavaintojen WFS-kyselyssä.
 Kentän metatietomääritelmä, yksikkö ja laskentamenetelmä eivät kuitenkaan

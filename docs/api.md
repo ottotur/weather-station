@@ -103,7 +103,7 @@ numeroina; muut ovat `null`. Kuluva tunti näkyy päättymiseensä asti, ja sen
 arvo kuvaa koko tuntia, ei jäljellä olevan ajan sadetta. Aito
 nolla on numero. Sateelle ei lisätä omia rivejä.
 Rajapintatestin ensimmäinen Edited-piste esimerkiksi on
-`{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3}`.
+`{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3,"feelsLike":null}`.
 
 Esimerkki, jossa vain Edited on käytettävissä (yksiköt ja lähdemerkinnät
 lyhennetty esimerkissä):

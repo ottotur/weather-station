@@ -2,8 +2,10 @@ package fmi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"time"
@@ -88,7 +90,7 @@ func (c *Client) CottageSourceForecast(ctx context.Context, now time.Time, sourc
 	switch source {
 	case "edited":
 		query = "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage"
-		parameters = "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h"
+		parameters = "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h,FeelsLike"
 	case "harmonie":
 		query = "fmi::forecast::harmonie::surface::point::multipointcoverage"
 		parameters = "WindSpeedMS,WindDirection,WindGust"
@@ -115,7 +117,11 @@ func (c *Client) CottageSourceForecast(ctx context.Context, now time.Time, sourc
 	if err != nil {
 		return nil, err
 	}
-	return parseWeatherSource(data, now, c.CottageLocation, source)
+	forecast, err := parseWeatherSource(data, now, c.CottageLocation, source)
+	if source == "edited" && errors.Is(err, errFeelsLikeMetadata) {
+		log.Printf("Edited forecast rejected: %v", err)
+	}
+	return forecast, err
 }
 
 // CottageSource adapts one FMI dataset to the independent weather service.

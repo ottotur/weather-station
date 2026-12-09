@@ -45,6 +45,7 @@ func (l Location) WithinMetre(other Location) bool {
 type Point struct {
 	Time          time.Time `json:"time"`
 	Temperature   *float64  `json:"temperature"`
+	FeelsLike     *float64  `json:"feelsLike,omitempty"`
 	WindSpeed     *float64  `json:"windSpeed"`
 	WindGust      *float64  `json:"windGust"`
 	WindDirection *float64  `json:"windDirection"`
@@ -68,6 +69,7 @@ type Field string
 
 const (
 	Temperature       Field = "Temperature"
+	FeelsLike         Field = "FeelsLike"
 	WindSpeed         Field = "WindSpeedMS"
 	WindGust          Field = "WindGust"
 	HourlyMaximumGust Field = "HourlyMaximumGust"
@@ -82,7 +84,7 @@ func ValidValue(field Field, value float64) bool {
 		return false
 	}
 	switch field {
-	case Temperature:
+	case Temperature, FeelsLike:
 		return true
 	case Precipitation:
 		return value >= 0
