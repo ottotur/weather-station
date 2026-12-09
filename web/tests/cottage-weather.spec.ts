@@ -503,12 +503,12 @@ test('tuntumalämpötilan kattavuus etenee palvelinajasta yhteyskatkossa', async
   await page.goto('/');
   const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
   await section.getByLabel('Edited', { exact: true }).check();
-  await expect(section.getByText('−2 °C', { exact: true })).toBeVisible();
+  await expect(section.getByText('−2', { exact: true })).toBeVisible();
   await expect(section.getByText('Edited Tuntuu kuin: viimeinen arvo 8.12. klo 14.01 UTC+2 (alle 48 h)')).toBeVisible();
   await expect(section.getByText('Edited Keskituuli: viimeinen arvo 8.12. klo 15.00 UTC+2 (alle 48 h)')).toBeVisible();
   await page.clock.runFor(62_000);
   await expect(section.getByText(/yhteys paikalliseen palvelimeen katkesi/)).toBeVisible();
-  await expect(section.getByText('−2 °C', { exact: true })).toHaveCount(0);
+  await expect(section.getByText('−2', { exact: true })).toHaveCount(0);
   await expect(section.getByText('Edited Tuntuu kuin: ei tulevia arvoja')).toBeVisible();
   await expect(section.getByText('Edited Keskituuli: viimeinen arvo 8.12. klo 15.00 UTC+2 (alle 48 h)')).toBeVisible();
   await expect(section.locator('tbody tr').last().locator('td').nth(3)).toHaveText('9');

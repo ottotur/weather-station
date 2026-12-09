@@ -191,7 +191,7 @@
                   {weatherSymbols[row.edited.weatherSymbol]}
                 {:else}Puuttuu{/if}</td>
                 <td>{valueText(row.edited?.temperature ?? null)}</td>
-                <td>{#if row.edited?.feelsLike != null && Number.isFinite(row.edited.feelsLike)}{valueText(row.edited.feelsLike)} °C{:else}Puuttuu{/if}</td>
+                <td>{#if row.edited?.feelsLike != null && Number.isFinite(row.edited.feelsLike)}{valueText(row.edited.feelsLike)}{:else}Puuttuu{/if}</td>
                 {#each visibleSources as key}
                   {#each fields.filter(field => field.key !== 'temperature') as field}
                     <td>{valueText(row[key]?.[field.key] ?? null)}{#if field.key === 'windDirection' && row[key]?.windDirection === 180}{' etelästä'}{/if}</td>

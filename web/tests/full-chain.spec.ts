@@ -205,6 +205,7 @@ test('mökkisää: tuntisade, aukko ja tuulilähteet näkyvät koko ketjussa', a
     await page.goto(url);
     const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
     await expect(region).toBeVisible();
+    await expect(region.getByRole('columnheader', { name: 'Tuntuu kuin (°C)' })).toBeVisible();
     await expect(region.locator('tbody tr')).toHaveCount(48);
     await expect(region.locator('tbody tr').nth(1).locator('td').last()).toContainText('8.12. klo 02.00 UTC+2 – 8.12. klo 03.00 UTC+2: 0 mm');
     await expect(region.locator('tbody tr').nth(2).locator('td').last()).toContainText('8.12. klo 03.00 UTC+2 – 8.12. klo 04.00 UTC+2: 0,3 mm');
@@ -222,9 +223,9 @@ test('mökkisää: tuntisade, aukko ja tuulilähteet näkyvät koko ketjussa', a
       const rows = region.locator('tbody tr');
       await expect(rows.nth(0).locator('th')).toContainText('8.12. klo 02.00');
       await expect(rows.nth(0).locator('td').nth(1)).toHaveText('1,68');
-      await expect(rows.nth(0).locator('td').nth(2)).toHaveText('−6,25 °C');
+      await expect(rows.nth(0).locator('td').nth(2)).toHaveText('−6,25');
       await expect(rows.nth(1).locator('td').nth(1)).toHaveText('1,14');
-      await expect(rows.nth(1).locator('td').nth(2)).toHaveText('0 °C');
+      await expect(rows.nth(1).locator('td').nth(2)).toHaveText('0');
       await expect(rows.nth(2).locator('td').nth(1)).toHaveText('0,97');
       await expect(rows.nth(2).locator('td').nth(2)).toHaveText('Puuttuu');
       await expect(region.getByRole('columnheader', { name: /Edited Keskituuli/ })).toHaveCount(choice === 'HARMONIE' ? 0 : 1);
@@ -273,7 +274,7 @@ for (const failure of ['fetch', 'rain-only', 'feels-like-reference'] as const) {
       await expect(page.locator('p').filter({ hasText: /Edited: Tuore/ })).toContainText('Viiteaika: 8.12. klo 00.40 UTC+2');
       await expect(page.getByText(/Edited Tuntisade: viimeinen arvo 8.12. klo 04.00 UTC\+2/)).toBeVisible();
       await expect(page.getByText(/Edited Tuntuu kuin: viimeinen arvo 8.12. klo 03.00 UTC\+2/)).toBeVisible();
-      await expect(region.locator('tbody tr').first().locator('td').nth(2)).toHaveText('−6,25 °C');
+      await expect(region.locator('tbody tr').first().locator('td').nth(2)).toHaveText('−6,25');
       await expect(region.locator('tbody tr').first().locator('td').nth(1)).toHaveText('1,68');
       await expect(region.locator('tbody tr').first().locator('td').first()).toHaveText('Heikkoja sadekuuroja');
       await expect(region.locator('tbody tr').nth(2).locator('td').last()).toContainText('0,3 mm');
