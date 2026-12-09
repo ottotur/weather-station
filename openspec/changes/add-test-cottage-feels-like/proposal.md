@@ -2,13 +2,13 @@
 
 ## Why
 
-Testimökin ennusteessa näkyy ilman lämpötila, mutta käyttäjä ei näe, miltä sää ennusteen mukaan tuntuu. [#12](https://github.com/ottotur/weather-station/issues/12) täydentää tuntinäkymää FMI:n omalla näennäisen lämpötilan ennusteella, jos Edited-kentän merkitys ja saatavuus varmistuvat.
+Testimökin ennusteessa näkyy ilman lämpötila, mutta käyttäjä ei näe, miltä sää ennusteen mukaan tuntuu. [#12](https://github.com/ottotur/weather-station/issues/12) täydentää tuntinäkymää FMI:n omalla näennäisen lämpötilan ennusteella käyttäjän hyväksymän lähdetulkinnan perusteella.
 
 ## What Changes
 
-- Lisätään tuntitaulukkoon Editedin ”Tuntuu kuin” -arvo ilman lämpötilan rinnalle. Näytetään vahvistettu yksikkö, lähdetila, todellinen kattavuus ja puuttuvat tunnit tuulivalinnasta riippumatta.
+- Lisätään tuntitaulukkoon Editedin ”Tuntuu kuin” -arvo ilman lämpötilan rinnalle. Näytetään oletettu yksikkö °C, lähdetila, todellinen kattavuus ja puuttuvat tunnit tuulivalinnasta riippumatta.
 - Laajennetaan nykyistä Edited-hakua ja säärajapinnan Edited-osiota yhdellä valinnaisella ennustesuureella. HARMONIE säilyy vain tuulivertailun lähteenä aiemmin sovitun työnjaon mukaisesti. Tämä korvaa issue #12:n aiemman ehdotuksen HARMONIEsta ensisijaisena lähteenä.
-- Toteutus alkaa vasta, kun FMI:n Edited-kenttäsopimus on dokumentoitu, kenttä ja sen metatietoviite on tarkistettu rajatulla Edited-näytteellä testimökkipisteestä ja käyttäjä on hyväksynyt lähdetulkinnan. Jos ehdot eivät täyty, lähdevalinta palautetaan käyttäjälle.
+- FMI:n virallista vastausta ei pyydetä käyttäjän päätöksellä. Toteutus alkaa vasta, kun havainnot ja vahvistamattomat oletukset on dokumentoitu, kenttä ja sen metatietoviite on tarkistettu rajatulla Edited-näytteellä testimökkipisteestä ja käyttäjä on hyväksynyt dokumentoidun lähdetulkinnan. Jos näyte on ristiriidassa oletusten kanssa, lähdevalinta palautetaan käyttäjälle.
 - Oma laskenta, toinen lähde, verkkosivun kaavinta, lopullisen mökkipisteen valinta ja Raspberry Pi -hyväksyntä jäävät rajauksen ulkopuolelle.
 
 ## Capabilities

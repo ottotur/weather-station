@@ -12,7 +12,7 @@ Palvelimen SHALL hakea Edited- ja HARMONIE-piste-ennusteet samalle testimökkipi
 ## ADDED Requirements
 
 ### Requirement: Editedin tuntuu kuin -ennusteen esitys
-Näkymän SHALL näyttää ”Tuntuu kuin” Editedin ennusteena FMI:n vahvistamassa yksikössä omassa sarakkeessaan ilman lämpötilan rinnalla. Arvo SHALL kohdistaa UTC-voimassaoloajan mukaan ja näyttää sen kattavuuden ja Editedin lähdetilan tuulivalinnasta riippumatta.
+Näkymän SHALL näyttää ”Tuntuu kuin” Editedin ennusteena oletetussa °C-yksikössä omassa sarakkeessaan ilman lämpötilan rinnalla. Arvo SHALL kohdistaa UTC-voimassaoloajan mukaan ja näyttää sen kattavuuden ja Editedin lähdetilan tuulivalinnasta riippumatta.
 
 #### Scenario: Tuulen lähteeksi valitaan HARMONIE
 - **WHEN** Editedillä on ilman lämpötila ja kelvollinen `FeelsLike` samalle voimassaoloajalle ja tuulelle valitaan HARMONIE
@@ -23,11 +23,11 @@ Näkymän SHALL näyttää ”Tuntuu kuin” Editedin ennusteena FMI:n vahvistam
 - **THEN** ”Tuntuu kuin” näkyy puuttuvana ja HARMONIEn saatavilla olevat tuuliarvot näkyvät.
 
 ### Requirement: Tuntuu kuin -ennusteen puutteet ja kattavuus
-Version 2 säärajapinnan Edited-osion SHALL palauttaa `points[].feelsLike` lukuna tai `null`-arvona, `units.feelsLike` vahvistettuna yksikkönä ja `coverage.feelsLike` viimeisenä näytettävänä voimassaoloaikana tai `null`-arvona. Näkymän SHALL näyttää puuttuvat tunnit ilman korvausarvoa ja ilmoittaa suureen oma tuleva kattavuus.
+Version 2 säärajapinnan Edited-osion SHALL palauttaa `points[].feelsLike` lukuna tai `null`-arvona, `units.feelsLike` oletettuna °C-yksikkönä ja `coverage.feelsLike` viimeisenä näytettävänä voimassaoloaikana tai `null`-arvona. Näkymän SHALL näyttää puuttuvat tunnit ilman korvausarvoa ja ilmoittaa suureen oma tuleva kattavuus.
 
 #### Scenario: Puuttuva tunti ja todellinen nolla
 - **WHEN** yhdellä tunnilla `FeelsLike` puuttuu tai on epäkelpo ja toisella tunnilla arvo on kelvollinen nolla
-- **THEN** ensimmäisellä tunnilla lukee ”Puuttuu” ja toisella näytetään nolla vahvistetussa yksikössä. Kattavuus perustuu vain kelvollisiin tuleviin arvoihin.
+- **THEN** ensimmäisellä tunnilla lukee ”Puuttuu” ja toisella näytetään nolla oletetussa yksikössä. Kattavuus perustuu vain kelvollisiin tuleviin arvoihin.
 
 #### Scenario: Kattavuus päättyy ennen tuuliennustetta
 - **WHEN** viimeinen kelvollinen `FeelsLike` päättyy ennen viimeistä tuuliarvoa ja näkymän palvelinaikaan perustuva kello ohittaa sen ilman uutta vastausta
@@ -49,5 +49,5 @@ Editedin `FeelsLike` SHALL käyttää saman vastauksen viiteaikaa, tuoreutta ja 
 - **THEN** Edited-haku epäonnistuu nykyisten julkaisuehtojen mukaan ja viimeinen kelvollinen Edited-ennuste säilyy.
 
 #### Scenario: Lähdeviite on ristiriitainen
-- **WHEN** `FeelsLike`-kentän metatietoviite tai yksikkö on ristiriidassa vahvistetun kenttäsopimuksen kanssa
-- **THEN** Editedin hakuyritys ilmoitetaan epäonnistuneeksi ja viimeinen kelvollinen ennuste näytetään alkuperäisine lähdeaikoineen ja niiden mukaisella tuoreustilalla. Hakuhäiriö näytetään nykyisten sääntöjen mukaan, ja HARMONIE sekä vedenkorkeus jatkavat omilla tiloillaan.
+- **WHEN** `FeelsLike`-kentän metatietoviite tai ilmoitettu yksikkö on ristiriidassa näytteeseen ja hyväksyttyyn oletukseen perustuvan tulkinnan kanssa
+- **THEN** Editedin hakuyritys ilmoitetaan epäonnistuneeksi ja viimeinen kelvollinen ennuste näytetään alkuperäisine lähdeaikoineen ja niiden mukaisella tuoreustilalla. Editedin hakuhäiriö näkyy välittömästi; palvelimen lokiin kirjataan selkeä syy sekä viiteristiriidassa odotettu ja saatu viite. HARMONIE sekä vedenkorkeus jatkavat omilla tiloillaan.
