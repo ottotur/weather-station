@@ -12,7 +12,7 @@ Palvelimen SHALL hakea Edited- ja HARMONIE-piste-ennusteet samalle testimökkipi
 ## ADDED Requirements
 
 ### Requirement: Editedin tuntisateen aikaväli ja yksikkö
-Tuntisade SHALL esittää Editedin UTC-aikaleimaan päättyvän edeltävän tunnin ennustettuna sademääränä millimetreinä ilman lukuarvon muunnosta. Näkymän SHALL esittää välin molemmat rajat `Europe/Helsinki`-ajassa ja erottaa päivämäärät ja UTC-siirtymät tarvittaessa.
+Tuntisade SHALL esittää Editedin UTC-aikaleimaan päättyvän edeltävän tunnin ennustettuna sademääränä millimetreinä. Rajapinnan SHALL välittää lukuarvo ilman kerrointa tai pyöristystä. Näkymä MAY pyöristää arvon enintään kahteen desimaaliin, jolloin hyvin pieni positiivinen määrä voi näkyä `0 mm`:nä; puuttuva arvo SHALL esittää siitä erillisenä. Näkymän SHALL esittää välin molemmat rajat `Europe/Helsinki`-ajassa ja erottaa päivämäärät ja UTC-siirtymät tarvittaessa.
 
 #### Scenario: UTC-vuorokauden raja
 - **WHEN** kelvollisen täyden tunnin arvo `0.3` on aikaleimalla `2026-12-08T00:00:00Z`

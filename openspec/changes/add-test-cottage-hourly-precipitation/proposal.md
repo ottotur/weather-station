@@ -30,7 +30,7 @@ Ei uusia kyvykkyyksiä.
 ## Sovittu tulkinta
 
 - **Aikaväli:** Editedin UTC-aikaleima päättää edeltävän tunnin. Esimerkiksi `2026-12-08T00:00:00Z` kuuluu jaksolle 7.12. klo 23–8.12. klo 00 UTC, eli 8.12. klo 01–02 Suomen ajassa.
-- **Yksikkö:** Täyden tunnin sadearvo välitetään millimetreinä ilman kerrointa (`0.3` → `0,3 mm`).
+- **Yksikkö:** Täyden tunnin sadearvo välitetään rajapinnassa millimetreinä ilman kerrointa tai pyöristystä. Näkymä saa pyöristää arvon enintään kahteen desimaaliin (`0.3` → `0,3 mm`); hyvin pieni positiivinen määrä voi näkyä `0 mm`:nä.
 - **Puuttuvat:** `0` säilyy nollana. Puuttuva tai `NaN`-sadearvo välitetään rajapinnassa `null`-arvona. Kokonaan `NaN`-arvoista koostuva lähderivi jätetään pois ennustepisteistä. Sateelle ei luoda korvaavia rivejä; nykyiset säätaulukon aukkorivit voivat edelleen osoittaa puuttuvan tunnin.
 - **Kattavuus:** Mukaan lasketaan kelvolliset täydet tunnit kuluvan UTC-tunnin alusta enintään palvelinaikaan + 48 h. Myös jo alkanut kuluva tunti näytetään sen päättymiseen asti koko tunnin ennusteena, ei jäljellä olevan ajan sateena. Tasatunnille päättyvä kelvollinen sadearvo tulkitaan täydeksi tunniksi; lähdeaineistosta ei voi varmistaa, onko yksittäinen kertymäjakso todellisuudessa vajaa.
 
