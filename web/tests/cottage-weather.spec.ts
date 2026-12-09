@@ -344,8 +344,8 @@ test('syksyn toistuvan sadejakson UTC-siirtymät erotetaan', async ({ page }) =>
   await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
   await page.goto('/');
   const rows = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' }).locator('tbody tr');
-  await expect(rows.nth(0).locator('td').last()).toContainText('UTC+3');
-  await expect(rows.nth(1).locator('td').last()).toContainText('UTC+3 – 25.10. klo 03.00 UTC+2');
+  await expect(rows.nth(0).locator('td').last()).toHaveText('25.10. klo 02.00 UTC+3 – 25.10. klo 03.00 UTC+3: 0,3 mm');
+  await expect(rows.nth(1).locator('td').last()).toHaveText('25.10. klo 03.00 UTC+3 – 25.10. klo 03.00 UTC+2: 0,3 mm');
 });
 
 test('nolla, sadeaukot ja erillinen kattavuus säilyvät tuulivalinnasta riippumatta', async ({ page }) => {
@@ -480,6 +480,11 @@ test('kuluva tuntisade säilyy loppuun ilman uutta onnistunutta vastausta', asyn
   expect(await page.evaluate(() => new Date().toISOString())).toBe('2026-12-08T13:00:00.000Z');
   await expect(section.getByText('0,3 mm', { exact: false })).toHaveCount(0);
   await expect(section.getByText('Edited Tuntisade: ei tulevia arvoja')).toBeVisible();
+  await expect(row.locator('td').nth(1)).toHaveText('5');
+  await expect(row.locator('td').nth(2)).toHaveText('6,9');
+  await page.clock.runFor(1_000);
+  expect(await page.evaluate(() => new Date().toISOString())).toBe('2026-12-08T13:00:01.000Z');
+  await expect(section.locator('tbody tr')).toHaveCount(0);
 });
 
 for (const scenario of precipitationWindowCases) {
