@@ -17,7 +17,7 @@ func TestCottageSourceForecast(t *testing.T) {
 	for _, tc := range []struct {
 		source, query, parameters string
 	}{
-		{"edited", "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage", "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h"},
+		{"edited", "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage", "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h,FeelsLike"},
 		{"harmonie", "fmi::forecast::harmonie::surface::point::multipointcoverage", "WindSpeedMS,WindDirection,WindGust"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
@@ -117,6 +117,60 @@ func TestEditedPrecipitation(t *testing.T) {
 }
 
 func floatPointer(value float64) *float64 { return &value }
+
+func TestEditedFeelsLike(t *testing.T) {
+	data, err := os.ReadFile("testdata/edited-precipitation-sample.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := string(data)
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	field := `<swe:field name="FeelsLike" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=FeelsLike&amp;language=eng"/>`
+	makeSample := func(value string) string {
+		s := strings.Replace(sample, "</swe:DataRecord>", field+"\n</swe:DataRecord>", 1)
+		start := strings.Index(s, "<gml:doubleOrNilReasonTupleList>")
+		end := strings.Index(s, "</gml:doubleOrNilReasonTupleList>")
+		lines := strings.Split(s[start:end], "\n")
+		for i := 1; i < len(lines); i++ {
+			if len(strings.Fields(lines[i])) == 6 {
+				lines[i] += " " + value
+			}
+		}
+		return s[:start] + strings.Join(lines, "\n") + s[end:]
+	}
+	for _, tc := range []struct {
+		raw  string
+		want *float64
+	}{
+		{"-8.2", floatPointer(-8.2)}, {"0", floatPointer(0)},
+		{"NaN", nil}, {"+Inf", nil}, {"-Inf", nil}, {"invalid", nil},
+	} {
+		t.Run(tc.raw, func(t *testing.T) {
+			f, err := parseWeatherSource([]byte(makeSample(tc.raw)), now, weather.DefaultCottageLocation(), "edited")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := f.Points[0]
+			if got.Temperature == nil || got.WindSpeed == nil || (got.FeelsLike == nil) != (tc.want == nil) || (tc.want != nil && *got.FeelsLike != *tc.want) {
+				t.Fatalf("unexpected point: %+v", got)
+			}
+		})
+	}
+	old, err := parseWeatherSource(data, now, weather.DefaultCottageLocation(), "edited")
+	if err != nil || old.Points[0].FeelsLike != nil || old.Points[0].Temperature == nil || old.Points[0].WindSpeed == nil {
+		t.Fatalf("missing field: forecast=%+v err=%v", old, err)
+	}
+	for name, broken := range map[string]string{
+		"reference": strings.Replace(makeSample("0"), "param=FeelsLike&amp;language=eng", "param=Temperature&amp;language=eng", 1),
+		"unit":      strings.Replace(makeSample("0"), field, `<swe:field name="FeelsLike" unit="K" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=FeelsLike&amp;language=eng"/>`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parseWeatherSource([]byte(broken), now, weather.DefaultCottageLocation(), "edited"); err == nil {
+				t.Fatal("invalid metadata accepted")
+			}
+		})
+	}
+}
 
 func TestEditedAllNaNRowValidation(t *testing.T) {
 	data, err := os.ReadFile("testdata/edited-precipitation-sample.xml")

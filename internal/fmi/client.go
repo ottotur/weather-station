@@ -88,7 +88,7 @@ func (c *Client) CottageSourceForecast(ctx context.Context, now time.Time, sourc
 	switch source {
 	case "edited":
 		query = "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage"
-		parameters = "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h"
+		parameters = "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h,FeelsLike"
 	case "harmonie":
 		query = "fmi::forecast::harmonie::surface::point::multipointcoverage"
 		parameters = "WindSpeedMS,WindDirection,WindGust"

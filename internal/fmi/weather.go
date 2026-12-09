@@ -148,7 +148,7 @@ func metadataField(field *element) (string, error) {
 		}
 	}
 	switch name {
-	case "Temperature", "WindSpeedMS", "WindGust", "HourlyMaximumGust", "WindDirection", "WeatherSymbol3", "Precipitation1h":
+	case "Temperature", "FeelsLike", "WindSpeedMS", "WindGust", "HourlyMaximumGust", "WindDirection", "WeatherSymbol3", "Precipitation1h":
 	default:
 		return "", errors.New("unknown field")
 	}
@@ -440,10 +440,13 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 			return nil, errors.New("unknown record structure")
 		}
 		name, err := metadataField(field)
+		if err != nil && field.attr("", "name") == "FeelsLike" {
+			return nil, fmt.Errorf("invalid FeelsLike metadata: expected %q, got %q: %w", "https://opendata.fmi.fi/meta?observableProperty=forecast&param=FeelsLike&language=eng", field.attr(xlink, "href"), err)
+		}
 		if err != nil || seen[name] {
 			return nil, errors.New("invalid or duplicate field")
 		}
-		if source == "edited" && name != "Temperature" && name != "WeatherSymbol3" && name != "WindSpeedMS" && name != "WindDirection" && name != "HourlyMaximumGust" && name != "Precipitation1h" {
+		if source == "edited" && name != "Temperature" && name != "FeelsLike" && name != "WeatherSymbol3" && name != "WindSpeedMS" && name != "WindDirection" && name != "HourlyMaximumGust" && name != "Precipitation1h" {
 			return nil, errors.New("unexpected edited field")
 		}
 		if source == "harmonie" && name != "WindSpeedMS" && name != "WindDirection" && name != "WindGust" {
@@ -526,6 +529,8 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 			switch field {
 			case "Temperature":
 				point.Temperature = value
+			case "FeelsLike":
+				point.FeelsLike = value
 			case "WindSpeedMS":
 				point.WindSpeed = value
 			case "WindGust", "HourlyMaximumGust":
