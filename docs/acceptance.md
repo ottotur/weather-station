@@ -6,6 +6,19 @@ Playwright 1.65.1 / Chromium 159.0.8154.6.
 
 ## Kehityskoneen automaattiset tarkistukset
 
+Editedin `FeelsLike`-muutoksen tarkistukset 2026-12-09:
+
+- `go test ./...`, `go test -race ./...` ja `go vet ./...`: hyväksytty.
+- `web/`: `npm run check` ja `npm run build`: hyväksytty.
+- `web/`: `WEATHER_E2E_TMPDIR=/tmp/opencode npm test`: 52 selaintestiä
+  hyväksytty, mukaan lukien oikea Go-palvelin ja paikallinen WFS-valepalvelin.
+- `WEATHER_TEST_WEB_DIST=../../web/dist go test -race ./cmd/weather-station`:
+  hyväksytty.
+- FMI:n virallista vahvistusta kentän yksikölle tai menetelmälle ei pyydetty;
+  hyväksytyt oletukset ja rajatun näytteen havainnot ovat
+  [selvityksessä](feasibility/fmi-feels-like.md). Raspberry Pi:n ja oikeiden
+  mobiililaitteiden hyväksyntä ei sisälly näihin tarkistuksiin.
+
 | Tarkistus | Tulos |
 | --- | --- |
 | `go test ./...` | Hyväksytty |

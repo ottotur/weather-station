@@ -96,6 +96,7 @@ test('oikea Go-palvelin: haku, katko, vanheneminen, uudelleenkäynnistys ja toip
 
 type CottageModes = {
   editedBroken: boolean;
+  editedBadFeelsLike: boolean;
   editedOnlyRain: boolean;
   harmonieBroken: boolean;
   updated: boolean;
@@ -120,18 +121,20 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
   const missingHourAt03UTC = 4;
   const edited = editedBase
     .replace('</swe:DataRecord>', '<swe:field name="Precipitation1h" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=Precipitation1h&amp;language=eng"/></swe:DataRecord>')
+    .replace('</swe:DataRecord>', '<swe:field name="FeelsLike" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=FeelsLike&amp;language=eng"/></swe:DataRecord>')
     .replace(/(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/, (_, start: string, values: string, end: string) => {
       const rows = values.trim().split('\n').map((row, i) => {
-        if (i === missingHourAt03UTC) return 'NaN NaN NaN NaN NaN NaN';
-        return `${row.trim()} ${i === zeroRainAt01UTC ? '0' : i === positiveRainAt02UTC ? '0.3' : 'NaN'}`;
+        if (i === missingHourAt03UTC) return 'NaN NaN NaN NaN NaN NaN NaN';
+        return `${row.trim()} ${i === zeroRainAt01UTC ? '0' : i === positiveRainAt02UTC ? '0.3' : 'NaN'} ${i === 1 ? '-6.25' : i === 2 ? '0' : i === 3 ? 'NaN' : 'NaN'}`;
       });
       return `${start}\n${rows.join('\n')}\n${end}`;
     });
-  const harmonie = readFileSync(join(root, 'internal/fmi/testdata/harmonie.xml'), 'utf8');
+  const harmonie = readFileSync(join(root, 'internal/fmi/testdata/harmonie.xml'), 'utf8')
+    .replace('2026-12-07T21:00:00Z', '2026-12-07T10:00:00Z');
   const observation = readFileSync(join(root, 'docs/feasibility/evidence/hamina-observation.xml'));
   const waterForecast = readFileSync(join(root, 'docs/feasibility/evidence/hamina-forecast.xml'));
   const rainOnly = edited.replace(/(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/, (_, start: string, values: string, end: string) =>
-    `${start}\n${values.trim().split('\n').map(row => `NaN NaN NaN NaN NaN ${row.trim().split(/\s+/).at(-1)}`).join('\n')}\n${end}`);
+    `${start}\n${values.trim().split('\n').map(row => `NaN NaN NaN NaN NaN ${row.trim().split(/\s+/)[5]} NaN`).join('\n')}\n${end}`);
   const newObservation = observation.toString('utf8')
     .replaceAll('2026-11-16T17:', '2026-12-07T22:')
     .replaceAll('2026-11-16T18:', '2026-12-07T23:')
@@ -139,12 +142,12 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
   const newHarmonie = harmonie.replace('4.33 287.0 9.3', '17.0 287.0 9.3');
   let child: ChildProcess | undefined;
   let mock: Server | undefined;
-  const modes: CottageModes = { editedBroken: false, editedOnlyRain: false, harmonieBroken: false, updated: false };
+  const modes: CottageModes = { editedBroken: false, editedBadFeelsLike: false, editedOnlyRain: false, harmonieBroken: false, updated: false };
   try {
     execFileSync('go', ['build', '-o', binary, './cmd/weather-station'], { cwd: root });
     mock = createServer((req, res) => {
       const query = new URL(req.url!, 'http://localhost').searchParams.get('storedquery_id') ?? '';
-      if (query.includes('edited')) res.end(modes.editedBroken ? '<broken>' : modes.editedOnlyRain ? rainOnly : edited);
+      if (query.includes('edited')) res.end(modes.editedBroken ? '<broken>' : modes.editedBadFeelsLike ? edited.replace('param=FeelsLike&amp;language=eng', 'param=Wrong&amp;language=eng') : modes.editedOnlyRain ? rainOnly : edited);
       else if (query.includes('harmonie')) res.end(modes.harmonieBroken ? '<broken>' : modes.updated ? newHarmonie : harmonie);
       else res.end(query.includes('observations') ? (modes.updated ? newObservation : observation) : waterForecast);
     });
@@ -211,31 +214,61 @@ test('mökkisää: tuntisade, aukko ja tuulilähteet näkyvät koko ketjussa', a
     await expect(page.getByText('Ilmatieteen laitoksen avoin data', { exact: false }).last()).toContainText('HARMONIE');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
+    await expect(page.locator('p').filter({ hasText: /Edited: Tuore/ })).toContainText('Viiteaika: 8.12. klo 00.40 UTC+2');
+    await expect(page.locator('p').filter({ hasText: /HARMONIE: Vanhentunut/ })).toContainText('Viiteaika: 7.12. klo 12.00 UTC+2');
+    await expect(page.getByText(/Edited Tuntuu kuin: viimeinen arvo 8.12. klo 03.00 UTC\+2/)).toBeVisible();
+    for (const choice of ['Molemmat', 'Edited', 'HARMONIE']) {
+      await page.getByLabel(choice, { exact: true }).check();
+      const rows = region.locator('tbody tr');
+      await expect(rows.nth(0).locator('th')).toContainText('8.12. klo 02.00');
+      await expect(rows.nth(0).locator('td').nth(1)).toHaveText('1,68');
+      await expect(rows.nth(0).locator('td').nth(2)).toHaveText('−6,25 °C');
+      await expect(rows.nth(1).locator('td').nth(1)).toHaveText('1,14');
+      await expect(rows.nth(1).locator('td').nth(2)).toHaveText('0 °C');
+      await expect(rows.nth(2).locator('td').nth(1)).toHaveText('0,97');
+      await expect(rows.nth(2).locator('td').nth(2)).toHaveText('Puuttuu');
+      await expect(region.getByRole('columnheader', { name: /Edited Keskituuli/ })).toHaveCount(choice === 'HARMONIE' ? 0 : 1);
+      await expect(region.getByRole('columnheader', { name: /HARMONIE Keskituuli/ })).toHaveCount(choice === 'Edited' ? 0 : 1);
+      if (choice !== 'Edited') {
+        await expect(rows.nth(3).locator('td').nth(2)).toHaveText('Puuttuu');
+        await expect(rows.nth(3).locator('td').nth(choice === 'Molemmat' ? 6 : 3)).not.toHaveText('Puuttuu');
+      }
+    }
   });
 });
 
-for (const failure of ['fetch', 'rain-only'] as const) {
+for (const failure of ['fetch', 'rain-only', 'feels-like-reference'] as const) {
   test(`mökkisää: ${failure} säilyttää Edited-välimuistin ja muut lähteet päivittyvät`, async ({ page }) => {
     await withCottageEnvironment(async ({ url, modes, start, stop }) => {
       await start('full');
       await stop();
       modes.editedBroken = failure === 'fetch';
       modes.editedOnlyRain = failure === 'rain-only';
+      modes.editedBadFeelsLike = failure === 'feels-like-reference';
       modes.updated = true;
       await start('full', 'error', 'success', '2026-12-07T23:50:00Z');
       const state = await (await fetch(`${url}/api/weather/cottage`)).json();
       expect(state.edited.fetchError).toBe(true);
       expect(state.edited.attempt.result).toBe('error');
+      expect(state.edited.attempt.lastAttemptAt).toBe('2026-12-07T23:50:00Z');
       expect(state.edited.metadata.analysisTime).toBe('2026-12-07T22:40:00Z');
+      expect(state.edited.metadata.resultTime).toBe('2026-12-07T22:44:42Z');
       expect(state.edited.metadata.fetchedAt).toBe('2026-12-07T23:43:00Z');
+      expect(state.edited.status).toBe('fresh');
       expect(state.edited.coverage.precipitation).toBe('2026-12-08T02:00:00Z');
+      expect(state.edited.coverage.feelsLike).toBe('2026-12-08T01:00:00Z');
+      expect(state.edited.points[0].feelsLike).toBe(-6.25);
       await page.goto(url);
       const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
       await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
       await expect(page.locator('p').filter({ hasText: /Edited: Tuore/ })).toContainText('Viiteaika: 8.12. klo 00.40 UTC+2');
       await expect(page.getByText(/Edited Tuntisade: viimeinen arvo 8.12. klo 04.00 UTC\+2/)).toBeVisible();
+      await expect(page.getByText(/Edited Tuntuu kuin: viimeinen arvo 8.12. klo 03.00 UTC\+2/)).toBeVisible();
+      await expect(region.locator('tbody tr').first().locator('td').nth(2)).toHaveText('−6,25 °C');
+      await expect(region.locator('tbody tr').first().locator('td').nth(1)).toHaveText('1,68');
+      await expect(region.locator('tbody tr').first().locator('td').first()).toHaveText('Heikkoja sadekuuroja');
       await expect(region.locator('tbody tr').nth(2).locator('td').last()).toContainText('0,3 mm');
-      await expect(region.locator('tbody tr').first().locator('td').nth(5)).toHaveText('17');
+      await expect(region.locator('tbody tr').first().locator('td').nth(6)).toHaveText('17');
       await expect(page.getByText('35,2 cm', { exact: true })).toBeVisible();
     });
   });
@@ -249,7 +282,7 @@ test('mökkisää: Editedin häiriö tyhjällä välimuistilla ei estä muita l�
     const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
     await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
     await expect(region.locator('tbody tr').first()).toContainText('Puuttuu');
-    await expect(region.locator('tbody tr').first().locator('td').nth(5)).not.toHaveText('Puuttuu');
+    await expect(region.locator('tbody tr').first().locator('td').nth(6)).not.toHaveText('Puuttuu');
     await expect(region.locator('tbody tr')).toHaveCount(48);
     await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
   });
