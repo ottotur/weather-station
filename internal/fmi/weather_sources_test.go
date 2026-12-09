@@ -2,6 +2,7 @@ package fmi
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -165,10 +166,14 @@ func TestEditedFeelsLike(t *testing.T) {
 		"unit":      strings.Replace(makeSample("0"), field, `<swe:field name="FeelsLike" unit="K" xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=FeelsLike&amp;language=eng"/>`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := parseWeatherSource([]byte(broken), now, weather.DefaultCottageLocation(), "edited"); err == nil {
-				t.Fatal("invalid metadata accepted")
+			if _, err := parseWeatherSource([]byte(broken), now, weather.DefaultCottageLocation(), "edited"); !errors.Is(err, errFeelsLikeMetadata) {
+				t.Fatalf("expected FeelsLike metadata error, got %v", err)
 			}
 		})
+	}
+	brokenTemperature := strings.Replace(sample, "param=Temperature&amp;language=eng", "param=Wrong&amp;language=eng", 1)
+	if _, err := parseWeatherSource([]byte(brokenTemperature), now, weather.DefaultCottageLocation(), "edited"); err == nil || errors.Is(err, errFeelsLikeMetadata) {
+		t.Fatalf("unrelated field error misclassified: %v", err)
 	}
 }
 

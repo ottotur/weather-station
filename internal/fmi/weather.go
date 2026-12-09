@@ -23,6 +23,8 @@ const (
 	editedProcess  = "http://xml.fmi.fi/inspire/process/pal_skandinavia"
 )
 
+var errFeelsLikeMetadata = errors.New("invalid FeelsLike metadata")
+
 // child requires exactly one direct child, not just a matching descendant.
 func child(e *element, space, name string) (*element, error) {
 	var found *element
@@ -441,7 +443,7 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 		}
 		name, err := metadataField(field)
 		if err != nil && field.attr("", "name") == "FeelsLike" {
-			return nil, fmt.Errorf("invalid FeelsLike metadata: expected %q, got %q: %w", "https://opendata.fmi.fi/meta?observableProperty=forecast&param=FeelsLike&language=eng", field.attr(xlink, "href"), err)
+			return nil, fmt.Errorf("%w: expected %q, got %q: %v", errFeelsLikeMetadata, "https://opendata.fmi.fi/meta?observableProperty=forecast&param=FeelsLike&language=eng", field.attr(xlink, "href"), err)
 		}
 		if err != nil || seen[name] {
 			return nil, errors.New("invalid or duplicate field")

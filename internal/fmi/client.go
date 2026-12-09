@@ -2,12 +2,12 @@ package fmi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"weather-station/internal/waterlevel"
@@ -118,7 +118,7 @@ func (c *Client) CottageSourceForecast(ctx context.Context, now time.Time, sourc
 		return nil, err
 	}
 	forecast, err := parseWeatherSource(data, now, c.CottageLocation, source)
-	if err != nil && source == "edited" && strings.HasPrefix(err.Error(), "invalid FeelsLike metadata:") {
+	if source == "edited" && errors.Is(err, errFeelsLikeMetadata) {
 		log.Printf("Edited forecast rejected: %v", err)
 	}
 	return forecast, err
