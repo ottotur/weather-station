@@ -7,18 +7,18 @@ Tarjota testimökkipisteelle jäljitettävä lämpötila- ja tuuliennuste niin, 
 ## Requirements
 
 ### Requirement: Rajattu pisteennusteen haku
-Palvelimen SHALL hakea FMI:n HARMONIE-piste-ennuste koordinaateille 60.434318, 26.687825, tuntiaskeleella ja enintään 48 tunnin hakuikkunalla. Pyynnön suureet SHALL rajoittaa kenttiin `Temperature`, `WindSpeedMS`, `WindGust`, `WindDirection` ja `WeatherSymbol3`.
+Palvelimen SHALL hakea Edited- ja HARMONIE-piste-ennusteet samalle testimökkipisteelle (oletus 60.434318, 26.687825) tuntiaskeleella ja enintään 48 tunnin hakuikkunalla. Lämpötila, sääsymboli ja tuntisade SHALL hakea Editedistä, tuuli molemmista.
 
 #### Scenario: Piste ja suureet
-- **WHEN** palvelin hakee ennusteen
-- **THEN** pyyntö kohdistuu testimökkipisteeseen leveysaste,pituusaste-järjestyksessä ja sisältää vain viisi nimettyä kenttää samassa pyynnössä.
+- **WHEN** palvelin hakee ennusteet
+- **THEN** molemmat `multipointcoverage`-pyynnöt käyttävät samaa pistettä leveysaste,pituusaste-järjestyksessä ja samaa UTC-hakuikkunaa. `fmi::forecast::edited::weather::scandinavia::point::multipointcoverage` pyytää vain `Temperature`, `WeatherSymbol3`, `WindSpeedMS`, `WindDirection`, `HourlyMaximumGust` ja `Precipitation1h`. `fmi::forecast::harmonie::surface::point::multipointcoverage` pyytää vain `WindSpeedMS`, `WindDirection` ja `WindGust`.
 
 ### Requirement: Keskitetty päivitys
-Palvelimen SHALL aloittaa haku käynnistyessä ja sen jälkeen 60 minuutin välein riippumatta selainten määrästä. Saman aineiston päällekkäiset haut SHALL estää; epäonnistuminen ei SHALL käynnistää tiheää uusintasilmukkaa.
+Palvelimen SHALL aloittaa kummankin lähteen haku käynnistyessä ja sen jälkeen 60 minuutin välein riippumatta selainten määrästä tai näyttövalinnoista. Saman lähteen päällekkäiset haut SHALL estää; hakuvirhe ei SHALL käynnistää tiheää uusintasilmukkaa.
 
 #### Scenario: Useita selaimia ja hidas lähde
-- **WHEN** useita selaimia avaa näkymän aiemman FMI-haun ollessa kesken
-- **THEN** selainpyynnöt eivät aloita FMI-hakuja eikä päällekkäistä hakua synny.
+- **WHEN** useita selaimia avaa näkymän tai vaihtaa näyttövalintaa aiemman FMI-haun ollessa kesken
+- **THEN** selainpyynnöt eivät aloita FMI-hakuja eikä samalle lähteelle synny päällekkäistä hakua. Toisen lähteen päivitys ei odota hidasta hakua.
 
 ### Requirement: Lähdeaineiston turvallinen tarkistus
 Ennen julkaisua järjestelmän SHALL tarkistaa vastauksen rakenne, piste, aikaleimat, suureiden nimet ja yksiköt sekä arvojen kelvollisuus. Virheellinen, väärään pisteeseen kohdistuva tai kokonaan ilman tulevia kelvollisia arvoja oleva vastaus ei SHALL korvata viimeistä kelvollista ennustetta.
@@ -48,7 +48,7 @@ Ennen julkaisua järjestelmän SHALL tarkistaa vastauksen rakenne, piste, aikale
 - **THEN** vastaus hylätään ilman ulkoisen viitteen hakua.
 
 ### Requirement: Suureiden merkitys
-Ennusteen SHALL esittää lämpötila °C, keskituuli ja puuska m/s sekä tuulen tulosuunta asteina. Keskituuli ja suunta ovat tunnin keskiarvoja, puuska tunnin suurin kolmen sekunnin keskituuli; niitä ei SHALL esittää havaintoina.
+Ennusteen SHALL esittää lämpötila °C, keskituuli ja puuska m/s sekä tuulen tulosuunta asteina. Molemmissa lähteissä tuulen nopeus ja tulosuunta ovat tunnin keskiarvoja. Arvot SHALL esittää ennusteina. HARMONIEn `WindGust` tarkoittaa tunnin suurinta kolmen sekunnin keskituulta. Editedin `HourlyMaximumGust` SHALL esittää tunnin suurimpana puuskana ilman oletusta samasta keskiarvotusjaksosta.
 
 #### Scenario: Tulosuunta
 - **WHEN** lähteen kelvollinen tuulensuunta on 180 astetta
@@ -57,6 +57,10 @@ Ennusteen SHALL esittää lämpötila °C, keskituuli ja puuska m/s sekä tuulen
 #### Scenario: Tyynen tulkinta epävarma
 - **WHEN** suunta on nolla astetta tai tuuli on nolla
 - **THEN** nollaa ei tulkita automaattisesti tyynen erikoiskoodiksi eikä puuttuvaa suuntaa pohjoiseksi.
+
+#### Scenario: Puuskakentät eivät korvaa toisiaan
+- **WHEN** Editedin `HourlyMaximumGust` puuttuu ja HARMONIEn `WindGust` on saatavilla
+- **THEN** Editedin puuska merkitään puuttuvaksi ja HARMONIEn puuska näytetään vain omalla lähteellään.
 
 ### Requirement: Puuttuvien arvojen säilyttäminen
 Järjestelmän SHALL käsitellä puuttuvat, nil-, NaN-, äärettömät ja tuntemattomat arvot puuttuvina eikä SHALL muuntaa niitä nolliksi tai korvata niitä laskennallisesti. Aikavälien aukot ja yksittäisten kenttien puutteet SHALL säilyttää erillisinä.
@@ -74,10 +78,10 @@ Järjestelmän SHALL käsitellä puuttuvat, nil-, NaN-, äärettömät ja tuntem
 - **THEN** väli ilmaistaan aukkona eikä sitä täytetä keksityillä ennustearvoilla.
 
 ### Requirement: Todellinen tuleva kattavuus
-Rajapinnan SHALL palauttaa vain voimassaoloajat välillä nykyhetki ≤ aika ≤ nykyhetki + 48 h ja ilmoittaa kullekin suureelle viimeinen näytettävä äärellinen aika tai sen puuttuminen. Näkymän SHALL esittää kattavuus suureittain ja ilmaista lyhyempi ennuste sekä sisäiset aukot.
+Rajapinnan SHALL palauttaa vain voimassaoloajat välillä nykyhetki ≤ aika ≤ nykyhetki + 48 h ja ilmoittaa kullekin lähteelle ja suureelle viimeinen näytettävä äärellinen aika tai sen puuttuminen. Näkymän SHALL esittää näkyvien sarjojen todellinen kattavuus ja sisäiset aukot.
 
 #### Scenario: Osittainen loppu
-- **WHEN** lämpötila ulottuu 40 tunnin päähän mutta puuska vain 20 tunnin päähän
+- **WHEN** lämpötila ulottuu 40 tunnin päähän mutta yhden lähteen puuska vain 20 tunnin päähän
 - **THEN** molempien todelliset viimeiset ajat näytetään eikä kummallekaan luvata täyttä 48 tuntia.
 
 #### Scenario: Aika kuluu ilman uutta hakua
@@ -85,35 +89,43 @@ Rajapinnan SHALL palauttaa vain voimassaoloajat välillä nykyhetki ≤ aika ≤
 - **THEN** sitä ei enää esitetä tulevana ennusteena riippumatta ennusteen tuoreustilasta.
 
 ### Requirement: Erilliset lähdeajat ja vanhentuminen
-Järjestelmän SHALL säilyttää `analysisTime`, `resultTime`, hakuaika ja ennusteen voimassaoloajat erillisinä. Ennuste SHALL merkitä vanhentuneeksi, kun malliviiteajan ikä ylittää 12 tuntia; täsmälleen 12 tunnin ikäinen ennuste on vielä tuore.
+Järjestelmän SHALL säilyttää kummankin lähteen `analysisTime`, `resultTime`, hakuaika ja ennusteen voimassaoloajat erillisinä. Lähteen ennuste SHALL merkitä vanhentuneeksi, kun sen viiteajan ikä ylittää 12 tuntia; täsmälleen 12 tunnin ikäinen ennuste on vielä tuore.
 
 #### Scenario: Vanha ajo haetaan uudelleen
-- **WHEN** yli 12 tuntia vanha malliajo haetaan uudelleen onnistuneesti
-- **THEN** ennuste pysyy vanhentuneena eikä uutta hakua tai tulosaikaa esitetä malliajon julkaisuaikana.
+- **WHEN** yli 12 tuntia vanha ennuste haetaan uudelleen onnistuneesti
+- **THEN** sama ennuste pysyy vanhentuneena eikä uutta hakua tai tulosaikaa esitetä viiteaikana. Toisen lähteen tuoreus ei muutu.
 
 ### Requirement: Hakuhäiriön riippumaton esitys
-Järjestelmän SHALL ilmoittaa viimeisimmän hakuyrityksen tulos erillään ennusteen tuoreudesta. Hakuhäiriö SHALL näyttää viimeistään, kun viimeisestä onnistuneesta hausta on kulunut vähintään kaksi tuntia; ilman onnistunutta hakua aikaraja lasketaan käynnistyksestä.
+Järjestelmän SHALL ilmoittaa kummankin lähteen viimeisimmän hakuyrityksen tulos erillään ennusteen tuoreudesta. Hakuhäiriö SHALL näyttää viimeistään, kun kyseisen lähteen viimeisestä onnistuneesta hausta on kulunut vähintään kaksi tuntia; ilman onnistunutta hakua aikaraja lasketaan käynnistyksestä.
 
 #### Scenario: Raja ja toipuminen
-- **WHEN** onnistuneesta hausta on tasan kaksi tuntia eikä uudempaa onnistumista ole
-- **THEN** hakuhäiriö näkyy, vaikka malliajo olisi vielä tuore; seuraava onnistunut haku poistaa häiriön.
+- **WHEN** yhden lähteen onnistuneesta hausta on tasan kaksi tuntia eikä uudempaa onnistumista ole
+- **THEN** kyseisen lähteen hakuhäiriö näkyy, vaikka ennuste olisi vielä tuore. Saman lähteen seuraava onnistunut haku poistaa häiriön.
 
 ### Requirement: Viimeisen kelvollisen ennusteen säilytys
-Järjestelmän SHALL säilyttää viimeinen tarkistettu ennuste erillisessä pysyvässä välimuistissa ja palauttaa se uudelleenkäynnistyksessä. Haku- tai tallennusvirhe ei SHALL hävittää aiemmin julkaistua ennustetta eikä estää vedenkorkeustiedon tarjoamista.
+Järjestelmän SHALL säilyttää kummankin lähteen viimeinen tarkistettu ennuste omassa pysyvässä välimuistissaan ja palauttaa se uudelleenkäynnistyksessä. Haku- tai tallennusvirhe ei SHALL hävittää aiempaa ennustetta eikä estää toisen lähteen tai vedenkorkeuden julkaisua.
 
 #### Scenario: Katko ja uudelleenkäynnistys
 - **WHEN** uusi haku epäonnistuu tai tallennus keskeytyy ennen korvausta ja palvelin käynnistyy uudelleen
-- **THEN** viimeinen ehjä ennuste näytetään omalla tuoreustilallaan tai sen puuttuessa tieto ilmoitetaan puuttuvaksi.
+- **THEN** kummankin lähteen viimeinen ehjä ennuste näytetään omalla tuoreustilallaan tai sen puuttuessa tieto ilmoitetaan puuttuvaksi.
+
+#### Scenario: Vanha säävälimuisti
+- **WHEN** palvelin käynnistyy päivityksen jälkeen ja käytössä on aiemman version kelvollinen HARMONIE-välimuisti samalle pisteelle
+- **THEN** sen tuulitiedot ovat heti käytettävissä HARMONIEn tietoina alkuperäisine lähdeaikoineen. Lämpötila ja sääsymboli ovat puuttuvia, kunnes Editedistä saadaan vastaavat arvot.
 
 ### Requirement: Paikallinen tilarajapinta
-Palvelimen SHALL tarjota sääennuste paikallisena JSON-rajapintana myös puuttuvassa ja osittaisessa tilassa; vastaus SHALL sisältää palvelinajan, testipisteen, kentät, yksiköt, lähdeajat, tuoreuden, kenttäkohtaisen kattavuuden ja hakutilan. Puuttuvat arvot SHALL esittää null-arvoina.
+`GET /api/weather/cottage` SHALL tarjota versioidun JSON-vastauksen myös puuttuvassa ja osittaisessa tilassa. Vastaus SHALL sisältää palvelinajan ja testipisteen sekä kummallekin lähteelle kentät, yksiköt, lähdeajat, tuoreuden, kenttäkohtaisen kattavuuden ja hakutilan. Puuttuvat arvot SHALL esittää null-arvoina.
 
 #### Scenario: Tyhjä käynnistys
-- **WHEN** ennustetta ei ole tallessa eikä lähde vastaa
-- **THEN** rajapinta palauttaa puuttuvan ennusteen ja hakutilan ilman tekaistuja arvoja.
+- **WHEN** ennustetta ei ole tallessa eikä kumpikaan lähde vastaa
+- **THEN** rajapinta palauttaa molempien lähteiden puuttuvat ennusteet ja hakutilat ilman tekaistuja arvoja.
+
+#### Scenario: Vain toinen lähde onnistuu
+- **WHEN** vain toinen lähde palauttaa kelvollisen ennusteen
+- **THEN** paikallinen rajapinta tarjoaa onnistuneen lähteen tiedot ja epäonnistuneen lähteen tilan samassa vastauksessa.
 
 ### Requirement: Ymmärrettävä näkymä ja lähdemerkintä
-Näkymän SHALL esittää tuntikohtaiset arvot, puutteet, tuoreus ja hakuhäiriö luettavasti myös mobiilikoossa. Aikojen SHALL käyttää Europe/Helsinki-aikavyöhykettä ja erottaa tarvittaessa UTC-siirtymä. Näkymän SHALL mainita Ilmatieteen laitoksen avoin data, HARMONIE (MEPS) -pistesääennuste ja CC BY 4.0.
+Näkymän SHALL esittää tuntikohtaiset arvot, puutteet, nimetty ennusteen viiteaika, tuoreus ja hakuhäiriö lähteittäin luettavasti myös mobiilikoossa. Aikojen SHALL käyttää Europe/Helsinki-aikavyöhykettä ja erottaa tarvittaessa UTC-siirtymä. Näkymän SHALL nimetä FMI:n Edited-ennuste ja HARMONIE (MEPS) -pistesääennuste sekä mainita Ilmatieteen laitoksen avoin data ja CC BY 4.0.
 
 #### Scenario: Kesäaikasiirtymä
 - **WHEN** kaksi eri ennusteaikaa esitetään samalla paikallisella kellonajalla kesäajan päättyessä
@@ -122,6 +134,14 @@ Näkymän SHALL esittää tuntikohtaiset arvot, puutteet, tuoreus ja hakuhäiri�
 #### Scenario: Palvelinyhteys katkeaa
 - **WHEN** selain ei saa paikallista rajapintaa mutta vanha vastaus on näkyvissä
 - **THEN** näkymä ilmoittaa yhteyden katkeamisesta ja siitä ettei tietojen tuoreutta voi varmistaa.
+
+#### Scenario: Lähteiden viiteajat vertailussa
+- **WHEN** Molemmat-tila on käytössä ja FMI-haut on tehty samanaikaisesti mutta ennusteiden viiteajat eroavat
+- **THEN** näkymä näyttää molemmat viiteajat omilla lähdenimillään Suomen ajassa; hakuaikaa tai tulosaikaa ei esitetä viiteaikana.
+
+#### Scenario: Lähteen viiteaika puuttuu
+- **WHEN** Molemmat-tila on käytössä ja toisella lähteellä ei ole ennustetta
+- **THEN** puuttuvan lähteen viiteaika merkitään puuttuvaksi ja toimivan lähteen viiteaika näytetään.
 
 ### Requirement: Tuntikohtainen säätila
 Näkymän SHALL näyttää nykyisessä tuntitaulukossa FMI:n dokumentoitua `WeatherSymbol3`-koodia vastaava suomenkielinen säätilateksti ja paikallinen kuvake. Säätilan SHALL olla ymmärrettävä pelkän tekstin perusteella.
@@ -135,20 +155,103 @@ Näkymän SHALL näyttää nykyisessä tuntitaulukossa FMI:n dokumentoitua `Weat
 - **THEN** säätila merkitään puuttuvaksi ilman korvaavaa säätilaa tai kuvaketta, ja saatavilla olevat lämpötila- ja tuuliarvot näytetään.
 
 ### Requirement: Säätilan kattavuus ja yhteensopivuus
-Nykyisen säärajapinnan SHALL palauttaa säätilan tunnettu koodi tai `null` ja sen oma viimeinen näytettävä voimassaoloaika tai `null`. Näkymän SHALL näyttää kattavuus erikseen. Sääsymbolin saatavuus ei SHALL muuttaa nykyisten kenttien julkaisu- tai tuoreusehtoja eikä vedenkorkeuden tilaa.
+Säärajapinnan SHALL palauttaa Editedin tunnettu säätilakoodi tai `null` ja sen oma viimeinen näytettävä voimassaoloaika tai `null`. Näkymän SHALL näyttää säätilan kattavuus erikseen. Sääsymbolin saatavuus ei SHALL muuttaa muiden kenttien julkaisu- tai tuoreusehtoja eikä vedenkorkeuden tilaa.
 
 #### Scenario: Säätila kattaa lyhyemmän jakson
 - **WHEN** viimeinen tunnettu säätilakoodi on aikaisempi kuin viimeinen kelvollinen lämpötila
 - **THEN** säätilalle näytetään oma viimeinen aika, ja myös myöhemmät lämpötila-arvot näkyvät.
 
 #### Scenario: Lisäkenttä puuttuu
-- **WHEN** muuten kelvollisessa lähdevastauksessa ei ole `WeatherSymbol3`-kenttää tai palvelin lukee ennen muutosta tallennetun kelvollisen säävälimuistin
-- **THEN** lämpötila ja tuuli ovat käytettävissä alkuperäisine aikoineen ja säätila näkyy puuttuvana.
+- **WHEN** muuten kelvollisessa Edited-vastauksessa ei ole `WeatherSymbol3`-kenttää
+- **THEN** vastaus hyväksytään, kelvolliset lämpötila- ja tuuliarvot julkaistaan alkuperäisine aikoineen ja säätila näkyy puuttuvana.
 
 #### Scenario: Ainoastaan sääsymbolit ovat saatavilla
-- **WHEN** lähdevastauksessa on tulevia sääsymboleita mutta ei yhtään kelvollista tulevaa lämpötila- tai tuuliarvoa
-- **THEN** haku ilmoitetaan epäonnistuneeksi ja viimeinen kelvollinen sääennuste säilyy.
+- **WHEN** Edited-vastauksessa on tulevia sääsymboleita mutta ei yhtään kelvollista tulevaa lämpötila- tai tuuliarvoa
+- **THEN** Edited-haku ilmoitetaan epäonnistuneeksi ja viimeinen kelvollinen Edited-ennuste säilyy.
 
 #### Scenario: Säähaun virhe
-- **WHEN** uusi säävastaus on rakenteeltaan virheellinen tai sääsymbolin kenttäviite on ristiriitainen
-- **THEN** nykyinen säätietojen hakuhäiriö näytetään, viimeinen kelvollinen ennuste säilyy omalla tuoreustilallaan ja vedenkorkeuden tarjoaminen jatkuu riippumatta virheestä.
+- **WHEN** uusi Edited-vastaus on rakenteeltaan virheellinen tai sääsymbolin kenttäviite on ristiriitainen
+- **THEN** Editedin hakuhäiriö näytetään, viimeinen kelvollinen Edited-ennuste säilyy omalla tuoreustilallaan ja HARMONIEn sekä vedenkorkeuden tarjoaminen jatkuu riippumatta virheestä.
+
+### Requirement: Käyttäjän valitsema tuuliennusteen vertailu
+Mökin tuntinäkymän SHALL tarjota tuulelle valinnat Edited, HARMONIE ja Molemmat. Ilman tallennettua kelvollista valintaa oletus SHALL olla Molemmat. Selain SHALL säilyttää käyttäjän valinta seuraavaa avaamista varten. Valinta SHALL vaikuttaa vain tuulitietoihin.
+
+#### Scenario: Kahden lähteen vertailu
+- **WHEN** käyttäjä avaa näkymän ensimmäistä kertaa tai valitsee Molemmat
+- **THEN** tuulen nopeus, tulosuunta ja puuska näkyvät lähteittäin samalla voimassaolotunnilla, joka kohdistetaan UTC-aikaleiman perusteella ja esitetään Suomen ajassa.
+
+#### Scenario: Valinta säilyy
+- **WHEN** käyttäjä valitsee HARMONIEn ja avaa näkymän uudelleen
+- **THEN** vain HARMONIEn tuulitiedot näkyvät ja lämpötila sekä sääsymboli pysyvät Editedistä.
+
+#### Scenario: Lähteiden kattavuudet eroavat
+- **WHEN** vain toinen lähde palauttaa vertailtavalle tunnille tuulitietoja
+- **THEN** tunti säilyy vertailussa, saatavilla oleva tuuli näytetään omalla lähteellään ja toisen lähteen arvot merkitään puuttuviksi.
+
+### Requirement: Editedin tuntisateen aikaväli ja yksikkö
+Tuntisade SHALL esittää Editedin UTC-aikaleimaan päättyvän edeltävän tunnin ennustettuna sademääränä millimetreinä. Rajapinnan SHALL välittää lukuarvo ilman kerrointa tai pyöristystä. Näkymä MAY pyöristää arvon enintään kahteen desimaaliin, jolloin hyvin pieni positiivinen määrä voi näkyä `0 mm`:nä; puuttuva arvo SHALL esittää siitä erillisenä. Näkymän SHALL esittää välin molemmat rajat `Europe/Helsinki`-ajassa ja erottaa päivämäärät ja UTC-siirtymät tarvittaessa.
+
+#### Scenario: UTC-vuorokauden raja
+- **WHEN** kelvollisen täyden tunnin arvo `0.3` on aikaleimalla `2026-12-08T00:00:00Z`
+- **THEN** rajapinta palauttaa numeron `0.3` yksikössä `mm` samalla UTC-aikaleimalla, ja näkymä näyttää ennustetun määrän `0,3 mm` Suomessa 8.12. klo 01–02.
+
+#### Scenario: Suomen vuorokauden raja
+- **WHEN** sadejakso päättyy `2026-12-07T22:00:00Z`
+- **THEN** väli näytetään Suomen ajassa 7.12. klo 23–8.12. klo 00.
+
+#### Scenario: Toistuva paikallistunti
+- **WHEN** eri UTC-aikaleimoihin päättyvät sadejaksot osuvat syksyn toistuvalle paikallistunnille
+- **THEN** jaksot pysyvät erillisinä ja näytetyt UTC-siirtymät erottavat samannimiset kellonajat.
+
+### Requirement: Tuntisateen puuttuvat arvot
+Editedin rajapinnan SHALL palauttaa sadearvo `mm`-yksikössä tai `null` ja säilyttää aito nolla. Sateelle ei SHALL keksiä korvaavia arvoja eikä ennustepisteitä. Kokonaan `NaN`-arvoista koostuva lähderivi ei SHALL muodostaa ennustepistettä; yhteinen aukkorivi voi edelleen osoittaa puuttuvan tunnin.
+
+#### Scenario: Nolla ja muuttujakohtainen puute
+- **WHEN** täyden tunnin sadearvo on `0` ja toisella tunnilla sadearvo on `NaN` tai puuttuu, mutta lämpötila on saatavilla
+- **THEN** ensimmäiselle tunnille näytetään `0 mm`, toiselle puuttuva sade (`null`) ja saatavilla oleva lämpötila.
+
+#### Scenario: Koko tunti puuttuu
+- **WHEN** kahden Edited-pisteen välistä puuttuu tunti tai sen lähderivi sisältää vain `NaN`-arvoja
+- **THEN** väli näkyy ennusteaukkona ilman sateelle keksittyä arvoa, vaikka samalla tunnilla on HARMONIEn tuulitietoa.
+
+### Requirement: Täysien tuntien sadekattavuus
+Sateen kattavuuteen ja tuntisateena näytettäviin arvoihin SHALL hyväksyä vain kelvolliset täydet tunnit, joiden koko väli mahtuu kuluvan UTC-tunnin alusta palvelinaikaan + 48 h ulottuvaan ennusteikkunaan. Jo alkanut kuluva tunti SHALL näyttää koko tunnin ennusteena, ei jäljellä olevan ajan sateena. Editedin rajapinnan SHALL ilmoittaa ikkunan viimeinen hyväksytty päättymisaika tai `null`. Näkymän SHALL näyttää sateen ajantasainen kattavuus ja sisäiset aukot myös API-vastausten välillä.
+
+#### Scenario: Kuluva tunti näytetään
+- **WHEN** palvelinaika on klo 12.30 UTC ja sadearvot päättyvät klo 13.00 ja 14.00 UTC
+- **THEN** kelvolliset klo 12–13 ja 13–14 näytetään ja lasketaan mukaan kattavuuteen. Klo 12–13 arvo tarkoittaa koko tunnin määrää. Muiden suureiden aikarajaus säilyy.
+
+#### Scenario: Tasatunnista poikkeava arvo ja lyhyempi kattavuus
+- **WHEN** viimeinen hyväksytty täysi tunti päättyy klo 15.00, seuraava sadearvo päättyy tasatunnista poiketen klo 15.30 ja lämpötila jatkuu klo 18.00:aan
+- **THEN** sateen kattavuus päättyy klo 15.00, klo 15.30:n sadearvoa ei esitetä täyden tunnin määränä ja lämpötilan kattavuus päättyy edelleen klo 18.00.
+
+#### Scenario: Täysi tunti aukon jälkeen
+- **WHEN** tasatunnille päättyvä kelvollinen sadearvo on kokonaan ennusteikkunassa, mutta edeltävä lähderivi puuttuu
+- **THEN** kyseinen sadearvo hyväksytään sovitun tuntitulkinnan mukaan ja edeltävä tunti jää aukoksi.
+
+#### Scenario: Näkymän kello etenee ilman uutta vastausta
+- **WHEN** näkymän palvelinaikaan perustuva kello ohittaa viimeisen näytetyn sadejakson alun eikä uutta API-vastausta ole
+- **THEN** koko tunnin sademäärä ja kattavuus säilyvät jakson loppuun asti. Kun kello saavuttaa jakson lopun, sademäärä poistuu eikä sateelle ilmoiteta tulevia arvoja; muiden suureiden aikarajaus säilyy.
+
+### Requirement: Tuntisateen lähdetila ja yhteensopivuus
+Tuntisateen SHALL käyttää Editedin lähdeaikoja, tuoreutta ja hakutilaa tuulen näyttövalinnasta riippumatta. Sateen saatavuus ei SHALL muuttaa Editedin julkaisuehtoja eikä HARMONIEn tai vedenkorkeuden tilaa.
+
+#### Scenario: Vain HARMONIEn tuuli näkyvissä
+- **WHEN** käyttäjä valitsee tuulelle HARMONIEn
+- **THEN** sade ja sen lähdetila näytetään edelleen Editedistä.
+
+#### Scenario: Sadekenttä tai vanhan välimuistin sadearvo puuttuu
+- **WHEN** muuten kelvollisesta Edited-vastauksesta puuttuu sadekenttä tai palvelin lukee ennen muutosta tallennetun kelvollisen Edited-välimuistin
+- **THEN** muut kelvolliset kentät säilyvät alkuperäisine aikoineen ja sade näkyy puuttuvana.
+
+#### Scenario: Saatavilla on vain sadearvoja
+- **WHEN** Edited-vastauksessa on sadearvoja mutta ei yhtään kelvollista tulevaa lämpötila- tai tuuliarvoa
+- **THEN** Edited-haku epäonnistuu nykyisten julkaisuehtojen mukaisesti, viimeinen kelvollinen Edited-ennuste säilyy ja HARMONIE sekä vedenkorkeus pysyvät riippumattomina.
+
+#### Scenario: Vain Edited-haku epäonnistuu
+- **WHEN** Edited-haku epäonnistuu, edellisen kelvollisen ennusteen sateella on vielä kokonainen tuleva tunti ja HARMONIEn sekä vedenkorkeuden haut onnistuvat
+- **THEN** näkymä näyttää Editedin hakuhäiriön sekä viimeksi talletetun sademäärän, kattavuuden ja alkuperäisen viiteajan. HARMONIEn ja vedenkorkeuden onnistuneiden hakujen arvot näkyvät omilla tiedoillaan.
+
+#### Scenario: Vanha rajapintavastaus ilman sadekenttää
+- **WHEN** selain saa version 2 vastauksen ilman uusia sadekenttiä
+- **THEN** sade ja sen kattavuus näkyvät puuttuvina ja muut ennustetiedot näkyvät normaalisti.
