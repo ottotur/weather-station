@@ -12,6 +12,9 @@ yksikköä, menetelmää tai aikaleiman merkitystä.
 
 - Haku tehtiin 2026-12-09 klo 16.49.37 UTC; HTTP-vastaus oli 200 ja
   `FeatureCollection`-vastauksen `timeStamp` oli `2026-12-09T16:49:37Z`.
+- [Alkuperäinen rajattu XML-vastaus](evidence/edited-feelslike-2026-12-09.xml)
+  on Ilmatieteen laitoksen avointa dataa, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  SHA-256: `a68aca3aed8ef735de13e8f2610067e48d2cdfcec6099667e851371d27648dca`.
 - [Tarkka kysely](https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=GetFeature&storedquery_id=fmi%3A%3Aforecast%3A%3Aedited%3A%3Aweather%3A%3Ascandinavia%3A%3Apoint%3A%3Amultipointcoverage&latlon=60.434318%2C26.687825&parameters=Temperature%2CWeatherSymbol3%2CWindSpeedMS%2CWindDirection%2CHourlyMaximumGust%2CPrecipitation1h%2CFeelsLike&timestep=60&starttime=2026-12-09T16%3A00%3A00Z&endtime=2026-12-09T17%3A00%3A00Z)
   pyysi yhden pisteen ja tunnin ikkunan. Vastaus palautti pyöristetyn pisteen
   `60.43432, 26.68783`, säännön `Linear` ja seitsemän pyydettyä kenttää
