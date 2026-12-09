@@ -1,0 +1,58 @@
+[
+  {
+    "name": "ongoing-hour-at-window-start",
+    "now": "2026-12-08T12:30:00Z",
+    "end": "2026-12-08T13:00:00Z",
+    "value": 0.3,
+    "pointVisible": true,
+    "expected": 0.3
+  },
+  {
+    "name": "complete-hour",
+    "now": "2026-12-08T12:30:00Z",
+    "end": "2026-12-08T14:00:00Z",
+    "value": 0.3,
+    "pointVisible": true,
+    "expected": 0.3
+  },
+  {
+    "name": "zero-is-valid",
+    "now": "2026-12-08T12:30:00Z",
+    "end": "2026-12-08T15:00:00Z",
+    "value": 0,
+    "pointVisible": true,
+    "expected": 0
+  },
+  {
+    "name": "not-an-hour-boundary",
+    "now": "2026-12-08T12:30:00Z",
+    "end": "2026-12-08T15:30:00Z",
+    "value": 0.3,
+    "pointVisible": true,
+    "expected": null
+  },
+  {
+    "name": "complete-hour-near-window-end",
+    "now": "2026-12-08T12:30:00Z",
+    "end": "2026-12-10T12:00:00Z",
+    "value": 0.3,
+    "pointVisible": true,
+    "expected": 0.3
+  },
+  {
+    "name": "hour-ends-exactly-at-window-end",
+    "now": "2026-12-08T12:00:00Z",
+    "end": "2026-12-10T12:00:00Z",
+    "value": 0.3,
+    "pointVisible": true,
+    "expected": 0.3
+  },
+  {
+    "name": "hour-after-window-end",
+    "now": "2026-12-08T12:30:00Z",
+    "end": "2026-12-10T13:00:00Z",
+    "value": 0.3,
+    "pointVisible": false,
+    "expected": null
+  }
+]

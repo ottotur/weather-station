@@ -17,7 +17,7 @@ func TestCottageSourceForecast(t *testing.T) {
 	for _, tc := range []struct {
 		source, query, parameters string
 	}{
-		{"edited", "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage", "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust"},
+		{"edited", "fmi::forecast::edited::weather::scandinavia::point::multipointcoverage", "Temperature,WeatherSymbol3,WindSpeedMS,WindDirection,HourlyMaximumGust,Precipitation1h"},
 		{"harmonie", "fmi::forecast::harmonie::surface::point::multipointcoverage", "WindSpeedMS,WindDirection,WindGust"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
@@ -63,6 +63,88 @@ func TestCottageSourceForecast(t *testing.T) {
 			badTime := strings.Replace(string(data), "<om:resultTime>", `<om:resultTime xlink:href="#missing-time">`, 1)
 			if _, err := parseWeatherSource([]byte(badTime), now, c.CottageLocation, tc.source); err == nil {
 				t.Fatal("contradictory time reference accepted")
+			}
+		})
+	}
+}
+
+func TestEditedPrecipitation(t *testing.T) {
+	data, err := os.ReadFile("testdata/edited-precipitation-sample.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := string(data)
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	row := "-0.02 3.0 3.5 310.0 7.3 0.0"
+	for _, tc := range []struct {
+		input string
+		want  *float64
+	}{
+		{"0.3", floatPointer(0.3)},
+		{"0", floatPointer(0)},
+		{"NaN", nil},
+		{"+Inf", nil},
+		{"-Inf", nil},
+		{"-0.1", nil},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			xml := strings.Replace(sample, row, "-0.02 3.0 3.5 310.0 7.3 "+tc.input, 1)
+			f, err := parseWeatherSource([]byte(xml), now, weather.DefaultCottageLocation(), "edited")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := f.Points[0]
+			if got.Temperature == nil || *got.Temperature != -0.02 || (got.Precipitation == nil) != (tc.want == nil) || (tc.want != nil && *got.Precipitation != *tc.want) {
+				t.Fatalf("unexpected point: %+v", got)
+			}
+		})
+	}
+	old, err := os.ReadFile("testdata/edited.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	forecast, err := parseWeatherSource(old, time.Date(2026, 12, 7, 23, 43, 0, 0, time.UTC), weather.DefaultCottageLocation(), "edited")
+	if err != nil || forecast.Points[0].Precipitation != nil || forecast.Points[0].Temperature == nil {
+		t.Fatalf("missing field: forecast=%+v err=%v", forecast, err)
+	}
+	bad := strings.Replace(sample, `param=Precipitation1h&amp;language=eng"/>`, `param=Temperature&amp;language=eng"/>`, 1)
+	if bad == sample {
+		t.Fatal("precipitation field not found")
+	}
+	if _, err := parseWeatherSource([]byte(bad), now, weather.DefaultCottageLocation(), "edited"); err == nil {
+		t.Fatal("contradictory precipitation reference accepted")
+	}
+}
+
+func floatPointer(value float64) *float64 { return &value }
+
+func TestEditedAllNaNRowValidation(t *testing.T) {
+	data, err := os.ReadFile("testdata/edited-precipitation-sample.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := string(data)
+	now := time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)
+	row := "-0.01 51.0 3.3 311.0 7.3 0.065"
+	sample = strings.Replace(sample, row, "NaN NaN NaN NaN NaN NaN", 1)
+	if strings.Contains(sample, row) {
+		t.Fatal("row not replaced")
+	}
+	parse := func(s string) (*weather.Forecast, error) {
+		return parseWeatherSource([]byte(s), now, weather.DefaultCottageLocation(), "edited")
+	}
+	f, err := parse(sample)
+	if err != nil || len(f.Points) != 48 || !f.Points[1].Time.Equal(now.Add(2*time.Hour)) {
+		t.Fatalf("NaN row not skipped: %+v, %v", f, err)
+	}
+	for name, broken := range map[string]string{
+		"duplicate":               strings.Replace(sample, "60.43432 26.68783  1796745600", "60.43432 26.68783  1796742000", 1),
+		"outside":                 strings.Replace(sample, "60.43432 26.68783  1796745600", "60.43432 26.68783  1796918400", 1),
+		"duplicate after skipped": strings.Replace(sample, "60.43432 26.68783  1796749200", "60.43432 26.68783  1796745600", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parse(broken); err == nil {
+				t.Fatal("invalid time accepted")
 			}
 		})
 	}

@@ -60,11 +60,12 @@ ei lopulliseksi hyväksytty mökkipaikka.
 Version 2 juurikentät ovat `schemaVersion: 2`, `serverTime`, `requested`,
 `edited` ja `harmonie`. Molemmat lähdeoliot sisältävät erikseen kentät `units`,
 `status`, `fetchError`, `fetchErrorAt`, `attempt`, `metadata`, `coverage`,
-`points` ja `source`. Edited sisältää lämpötilan ja sääsymbolin sekä tuulen;
+`points` ja `source`. Edited sisältää lämpötilan, sääsymbolin ja tuntisateen sekä tuulen;
 HARMONIE sisältää vain tuulen, eikä sen arvoja käytetä Editedin aukkojen
 täyttämiseen. HARMONIEn lämpötila ja sääsymboli ovat aina `null`.
 Yksiköt ovat `temperature: degC`, `windSpeed: m/s`, `windGust: m/s` ja
-`windDirection: deg` sekä `weatherSymbol: index`. Suunta kertoo mistä tuuli tulee; 0° ei ole varmennettu
+`windDirection: deg` sekä `weatherSymbol: index`. Editedin `precipitation`
+on millimetreinä (`mm`), ilman kerrointa. Suunta kertoo mistä tuuli tulee; 0° ei ole varmennettu
 tyynikoodi. Aikaleimat ovat UTC:ssa.
 
 `metadata` on `null`, ellei ennustetta ole. Muuten `returned` sisältää
@@ -86,9 +87,23 @@ Viimeisimmän yrityksen virhe ilmoitetaan heti, myös ennen tätä rajaa.
 
 `points` sisältää ajat `serverTime ≤ time ≤ serverTime + 48 h`, myös puuttuvat
 kentät `null`-arvoina. Lähdeaikojen välisiin kokonaisiin tunteihin lisätään
-null-rivejä aukkojen näyttämiseksi: ne eivät ole lähteen palauttamia arvoja.
+null-rivejä aukkojen näyttämiseksi, kun lähdepisteiden väli ylittää tunnin:
+ne eivät ole lähteen palauttamia arvoja.
+Editedin kahden lähdepisteen välinen aukkorivi säilyy myös silloin, kun
+edellinen piste on jo poistunut näyttöikkunasta. Ensimmäistä lähdepistettä
+edeltäviä tunteja ei päätellä puuttuviksi. Editedin aukkorivit kohdistetaan
+UTC-tasatunneille, vaikka niiden välissä olisi tasatunnista poikkeava
+lähdepiste; lähdepisteen muut kelvolliset tiedot säilyvät.
 `coverage` kertoo kullekin kentälle viimeisen **näytettävän** äärellisen arvon
 ajan tai `null`. Ajan kuluminen voi lyhentää kattavuutta ilman uutta hakua.
+Editedin `precipitation` on edeltävän täyden tunnin määrä, jonka UTC-loppuaika
+on pisteen aika. Vain tasatunneille päättyvät jaksot, jotka mahtuvat kuluvan
+UTC-tunnin alusta palvelinaikaan + 48 h ulottuvaan ikkunaan, palautetaan
+numeroina; muut ovat `null`. Kuluva tunti näkyy päättymiseensä asti, ja sen
+arvo kuvaa koko tuntia, ei jäljellä olevan ajan sadetta. Aito
+nolla on numero. Sateelle ei lisätä omia rivejä.
+Rajapintatestin ensimmäinen Edited-piste esimerkiksi on
+`{"time":"2026-12-08T00:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0.3}`.
 
 Esimerkki, jossa vain Edited on käytettävissä (yksiköt ja lähdemerkinnät
 lyhennetty esimerkissä):
@@ -99,12 +114,12 @@ lyhennetty esimerkissä):
   "serverTime": "2026-11-17T18:00:00Z",
   "requested": {"latitude": 60.434318, "longitude": 26.687825},
   "edited": {
-    "units": {"temperature": "degC", "windSpeed": "m/s", "windGust": "m/s", "windDirection": "deg", "weatherSymbol": "index"},
+    "units": {"temperature": "degC", "windSpeed": "m/s", "windGust": "m/s", "windDirection": "deg", "weatherSymbol": "index", "precipitation": "mm"},
     "status": "fresh", "fetchError": false, "fetchErrorAt": "2026-11-17T20:00:00Z",
     "attempt": {"lastAttemptAt": "2026-11-17T18:00:00Z", "result": "success", "errorCode": null},
     "metadata": {"returned": {"latitude": 60.43432, "longitude": 26.68783}, "analysisTime": "2026-11-17T17:00:00Z", "resultTime": "2026-11-17T17:10:00Z", "fetchedAt": "2026-11-17T18:00:00Z"},
-    "coverage": {"temperature": "2026-11-17T19:00:00Z", "windSpeed": "2026-11-17T19:00:00Z", "windGust": null, "windDirection": null, "weatherSymbol": null},
-    "points": [{"time": "2026-11-17T19:00:00Z", "temperature": 5, "windSpeed": 4, "windGust": null, "windDirection": null, "weatherSymbol": null}],
+    "coverage": {"temperature": "2026-11-17T19:00:00Z", "windSpeed": "2026-11-17T19:00:00Z", "windGust": null, "windDirection": null, "weatherSymbol": null, "precipitation": "2026-11-17T19:00:00Z"},
+    "points": [{"time": "2026-11-17T19:00:00Z", "temperature": 5, "windSpeed": 4, "windGust": null, "windDirection": null, "weatherSymbol": null, "precipitation": 0.3}],
     "source": {"name": "Ilmatieteen laitos", "dataset": "Edited-ennuste", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"}
   },
   "harmonie": {

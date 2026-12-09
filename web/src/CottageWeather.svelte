@@ -3,7 +3,7 @@
   import { weatherSymbols } from './weatherSymbols';
 
   type Field = 'temperature' | 'windSpeed' | 'windGust' | 'windDirection';
-  type Point = { time: string; weatherSymbol: number | null } & Record<Field, number | null>;
+  type Point = { time: string; weatherSymbol: number | null; precipitation?: number | null } & Record<Field, number | null>;
   type Source = {
     status: string;
     fetchError: boolean;
@@ -35,6 +35,19 @@
   });
   const formatTime = (value: string) => date.format(new Date(value));
   const valueText = (value: number | null) => value === null ? 'Puuttuu' : value.toLocaleString('fi-FI', { maximumFractionDigits: 2 });
+  const rainValue = (point: Point | undefined) => {
+    if (!point || point.precipitation == null || !Number.isFinite(point.precipitation) || point.precipitation < 0) return null;
+    const end = Date.parse(point.time);
+    const hour = 3_600_000;
+    const currentHourStart = Math.floor(currentTime / hour) * hour;
+    const windowEnd = currentTime + 48 * hour;
+    const isHourly = end % hour === 0;
+    const startsInWindow = end - hour >= currentHourStart;
+    const endsInWindow = end <= windowEnd;
+    if (!Number.isFinite(end) || !isHourly || !startsInWindow || !endsInWindow) return null;
+    return point.precipitation;
+  };
+  const rainInterval = (value: string) => `${formatTime(new Date(Date.parse(value) - 3_600_000).toISOString())} – ${formatTime(value)}`;
   let data: Forecast | null = $state(null);
   let loading = $state(true);
   let disconnected = $state(false);
@@ -60,8 +73,12 @@
     const result: { time: string; edited?: Point; harmonie?: Point }[] = [];
     for (const [time, row] of ordered) {
       if (result.length) {
-        for (let gap = Date.parse(result[result.length - 1].time) + 3_600_000; gap < time; gap += 3_600_000) {
-          result.push({ time: new Date(gap).toISOString() });
+        const hour = 3_600_000;
+        const previous = Date.parse(result[result.length - 1].time);
+        if (time - previous > hour) {
+          for (let gap = Math.floor(previous / hour) * hour + hour; gap < time; gap += hour) {
+            result.push({ time: new Date(gap).toISOString() });
+          }
         }
       }
       result.push(row);
@@ -73,10 +90,15 @@
     return source.status;
   };
   const fetchError = (source: Source) => source.fetchError || currentTime >= Date.parse(source.fetchErrorAt);
-  const coverageText = (source: Source, field: Field | 'weatherSymbol') => {
-    const value = source.coverage[field];
+  const formatCoverage = (value: string | null | undefined) => {
     if (!value || !(Date.parse(value) >= currentTime)) return 'ei tulevia arvoja';
     return `viimeinen arvo ${formatTime(value)}${Date.parse(value) < currentTime + 48 * 3_600_000 ? ' (alle 48 h)' : ''}`;
+  };
+  const coverageText = (source: Source, field: Field | 'weatherSymbol') => formatCoverage(source.coverage[field]);
+  const rainCoverage = (source: Source) => {
+    const times = source.points.filter(point => rainValue(point) !== null).map(point => Date.parse(point.time));
+    if (!times.length) return 'ei tulevia arvoja';
+    return formatCoverage(new Date(Math.max(...times)).toISOString());
   };
   const updateTime = () => {
     if (data) currentTime = Date.parse(data.serverTime) + Math.max(0, performance.now() - receivedAt);
@@ -143,9 +165,11 @@
     {#if rows.length === 0}<p>Voimassa olevia sääennustearvoja ei ole saatavilla.</p>{/if}
     <h3>Ennusteen kattavuus</h3>
     <p>Kattavuus voi olla alle 48 tuntia; puuttuvia arvoja tai tunteja ei arvioida.</p>
+    <p>Tuntisade kuvaa koko tunnin ennustettua sademäärää myös kuluvan tunnin aikana.</p>
     <ul>
       <li>Edited Lämpötila: {coverageText(data.edited, 'temperature')}</li>
       <li>Edited Säätila: {coverageText(data.edited, 'weatherSymbol')}</li>
+      <li>Edited Tuntisade: {rainCoverage(data.edited)}</li>
       {#each visibleSources as key}
         {#each fields.filter(field => field.key !== 'temperature') as field}
           <li>{names[key]} {field.name}: {coverageText(data[key], field.key)}</li>
@@ -157,7 +181,7 @@
       <div class="table-scroll" role="region" aria-label="Sääennusteen tuntitaulukko" tabindex="0">
         <table>
           <caption>Sääennuste tunneittain · aika Suomessa</caption>
-          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th><th scope="col">Lämpötila (°C)</th>{#each visibleSources as key}{#each fields.filter(field => field.key !== 'temperature') as field}<th scope="col">{names[key]} {field.name} ({field.unit})</th>{/each}{/each}</tr></thead>
+          <thead><tr><th scope="col">Aika</th><th scope="col">Säätila</th><th scope="col">Lämpötila (°C)</th>{#each visibleSources as key}{#each fields.filter(field => field.key !== 'temperature') as field}<th scope="col">{names[key]} {field.name} ({field.unit})</th>{/each}{/each}<th scope="col">Edited Tuntisade (mm)</th></tr></thead>
           <tbody>
             {#each rows as row}
               <tr><th scope="row">{formatTime(row.time)}</th>
@@ -171,6 +195,7 @@
                     <td>{valueText(row[key]?.[field.key] ?? null)}{#if field.key === 'windDirection' && row[key]?.windDirection === 180}{' etelästä'}{/if}</td>
                   {/each}
                 {/each}
+                <td class="rain">{#if rainValue(row.edited) !== null}{rainInterval(row.time)}: {valueText(rainValue(row.edited))} mm{:else}Puuttuu{/if}</td>
               </tr>
             {/each}
           </tbody>
@@ -190,4 +215,5 @@
   caption { text-align: left; padding: .5rem 0; }
   th, td { padding: .5rem; border-bottom: 1px solid #aabcc5; text-align: left; white-space: nowrap; }
   td img { vertical-align: middle; }
+  td.rain { white-space: normal; min-width: 13rem; max-width: 13rem; }
 </style>

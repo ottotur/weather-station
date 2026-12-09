@@ -18,6 +18,35 @@ func cottageForecastFixture(now time.Time, points ...weather.Point) *weather.For
 	}
 }
 
+func TestEditedPrecipitationRestartAndLegacy(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	temp, zero, rain := 5.0, 0.0, 0.3
+	store := CottageSourceStore{Store: Store{Dir: t.TempDir()}, Source: "edited"}
+	f := cottageForecastFixture(now,
+		weather.Point{Time: now.Add(time.Hour), Temperature: &temp, Precipitation: &zero},
+		weather.Point{Time: now.Add(2 * time.Hour), Temperature: &temp, Precipitation: &rain})
+	if err := store.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	service := weather.NewService(nil, store, func() time.Time { return now })
+	got := service.Snapshot().Forecast
+	if !reflect.DeepEqual(got, f) {
+		t.Fatalf("restart: got %+v want %+v", got, f)
+	}
+	*got.Points[0].Precipitation = 99
+	if *service.Snapshot().Forecast.Points[0].Precipitation != 0 {
+		t.Fatal("snapshot shares precipitation pointer")
+	}
+	f.Points[0].Precipitation, f.Points[1].Precipitation = nil, nil
+	if err := store.SaveCottageWeather(f); err != nil {
+		t.Fatal(err)
+	}
+	got = weather.NewService(nil, store, func() time.Time { return now }).Snapshot().Forecast
+	if !reflect.DeepEqual(got, f) {
+		t.Fatalf("legacy cache: got %+v want %+v", got, f)
+	}
+}
+
 func TestCottageSourceCachesAndLegacy(t *testing.T) {
 	now := time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)
 	temp, wind, symbol := 5.0, 8.0, 32

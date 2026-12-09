@@ -443,7 +443,7 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 		if err != nil || seen[name] {
 			return nil, errors.New("invalid or duplicate field")
 		}
-		if source == "edited" && name != "Temperature" && name != "WeatherSymbol3" && name != "WindSpeedMS" && name != "WindDirection" && name != "HourlyMaximumGust" {
+		if source == "edited" && name != "Temperature" && name != "WeatherSymbol3" && name != "WindSpeedMS" && name != "WindDirection" && name != "HourlyMaximumGust" && name != "Precipitation1h" {
 			return nil, errors.New("unexpected edited field")
 		}
 		if source == "harmonie" && name != "WindSpeedMS" && name != "WindDirection" && name != "WindGust" {
@@ -500,6 +500,7 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 		Units: weather.ForecastUnits(),
 	}
 	future := false
+	var previous time.Time
 	for i := 0; i < len(p)/3; i++ {
 		pointLat, pointLon, err := coordinates(p[i*3] + " " + p[i*3+1])
 		if err != nil || !(weather.Location{Latitude: pointLat, Longitude: pointLon}).WithinMetre(f.Requested) || pointLat != lat || pointLon != lon {
@@ -510,12 +511,18 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 			return nil, errors.New("invalid unix time")
 		}
 		t := time.Unix(seconds, 0).UTC()
-		if t.Before(begin) || t.After(end) || (len(f.Points) > 0 && !t.After(f.Points[len(f.Points)-1].Time)) {
+		if t.Before(begin) || t.After(end) || (!previous.IsZero() && !t.After(previous)) {
 			return nil, errors.New("invalid forecast time")
 		}
+		previous = t
 		point := weather.Point{Time: t}
+		allNaN := true
 		for j, field := range fields {
-			value := weatherValue(field, v[i*len(fields)+j])
+			raw := v[i*len(fields)+j]
+			if raw != "NaN" {
+				allNaN = false
+			}
+			value := weatherValue(field, raw)
 			switch field {
 			case "Temperature":
 				point.Temperature = value
@@ -525,12 +532,17 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 				point.WindGust = value
 			case "WindDirection":
 				point.WindDirection = value
+			case "Precipitation1h":
+				point.Precipitation = value
 			case "WeatherSymbol3":
 				if value != nil {
 					symbol := int(*value)
 					point.WeatherSymbol = &symbol
 				}
 			}
+		}
+		if source == "edited" && allNaN {
+			continue
 		}
 		if !t.Before(now) && !t.After(now.Add(48*time.Hour)) && (point.Temperature != nil || point.WindSpeed != nil || point.WindGust != nil || point.WindDirection != nil) {
 			future = true

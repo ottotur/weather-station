@@ -195,6 +195,9 @@ func validCottageWeather(f *weather.Forecast, requested weather.Location) error 
 		if p.WeatherSymbol != nil && !weather.ValidValue(weather.WeatherSymbol, float64(*p.WeatherSymbol)) {
 			return errors.New("invalid cached weather symbol")
 		}
+		if p.Precipitation != nil && !weather.ValidValue(weather.Precipitation, *p.Precipitation) {
+			return errors.New("invalid cached precipitation")
+		}
 		for _, item := range []struct {
 			field weather.Field
 			value *float64
@@ -277,6 +280,7 @@ func clearNonWind(f *weather.Forecast) {
 	for i := range f.Points {
 		f.Points[i].Temperature = nil
 		f.Points[i].WeatherSymbol = nil
+		f.Points[i].Precipitation = nil
 	}
 }
 
