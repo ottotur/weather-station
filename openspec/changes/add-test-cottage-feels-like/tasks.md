@@ -4,7 +4,7 @@
 
 - [x] 1.1 Kirjaa käyttäjän selvityksen oletukset ja niiden vahvistamattomat kohdat `docs/feasibility/fmi-feels-like.md`:hen. Käyttäjän päätöksellä FMI:n virallista vastausta ei pyydetä.
 - [x] 1.2 Tarkista rajatulla testimökkipisteen Edited-näytteellä `FeelsLike` yhdessä nykyisten Edited-kenttien kanssa. Kirjaa kysely, kentän metatietoviite, aikaleima ja se, mitä näyte osoittaa ja ei osoita.
-- [ ] 1.3 Pyydä käyttäjän hyväksyntä dokumentoidulle lähdetulkinnalle ennen kohtaa 2. Jos näyte on ristiriidassa oletusten kanssa, palauta lähdevalinta käyttäjälle ja jätä toteutustehtävät avoimiksi.
+- [x] 1.3 Pyydä käyttäjän hyväksyntä dokumentoidulle lähdetulkinnalle ennen kohtaa 2. Jos näyte on ristiriidassa oletusten kanssa, palauta lähdevalinta käyttäjälle ja jätä toteutustehtävät avoimiksi.
 
 ## 2. Haku, välimuisti ja säärajapinta
 

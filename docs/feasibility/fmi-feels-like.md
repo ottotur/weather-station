@@ -4,8 +4,8 @@
 
 Käyttäjä päätti jatkaa oman selvityksensä perusteella pyytämättä FMI:ltä
 virallista vastausta. Alla erotetaan havaittu näyte oletuksista. **Tulkinta
-odottaa käyttäjän lopullista hyväksyntää; sovelluskoodin toteutusta ei aloiteta
-ennen hyväksyntää.** Yksittäinen näyte ei ole saatavuustakuu eikä vahvista
+hyväksyttiin käyttäjän toimesta 9.12.2026 toteutuksen pohjaksi.** Yksittäinen
+näyte ei ole saatavuustakuu eikä vahvista
 yksikköä, menetelmää tai aikaleiman merkitystä.
 
 ### Rajattu yhteishaku testimökkipisteestä
