@@ -211,6 +211,12 @@ test('mökkisää: täysi vuorokausisade säilyy Edited-häiriössä muiden läh
     await start('daily');
     let state = await (await fetch(`${url}/api/weather/cottage`)).json();
     expect(state.edited.dailyPrecipitation).toEqual([{ date: '2026-12-09', amount: 3 }]);
+    await page.goto(url);
+    await page.getByLabel('HARMONIE', { exact: true }).check();
+    const initialRows = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' }).locator('tbody tr');
+    await expect(initialRows.first().locator('td').nth(3)).toHaveText('4,33');
+    await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
+    await expect(page.getByText('2026-12-09: 3 mm')).toBeVisible();
     await stop();
     modes.editedBroken = true;
     modes.updated = true;
