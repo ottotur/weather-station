@@ -94,7 +94,21 @@ test('oikea Go-palvelin: haku, katko, vanheneminen, uudelleenkäynnistys ja toip
   }
 });
 
-test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkymään', async ({ page }) => {
+type CottageModes = {
+  editedBroken: boolean;
+  editedOnlyRain: boolean;
+  harmonieBroken: boolean;
+  updated: boolean;
+};
+
+type CottageEnvironment = {
+  url: string;
+  modes: CottageModes;
+  start: (cache: string, editedResult?: string, harmonieResult?: string, now?: string) => Promise<void>;
+  stop: () => Promise<void>;
+};
+
+async function withCottageEnvironment(run: (environment: CottageEnvironment) => Promise<void>) {
   test.setTimeout(120_000);
   const root = resolve('..');
   const dir = mkdtempSync(join(process.env.WEATHER_E2E_TMPDIR ?? tmpdir(), 'cottage-e2e-'));
@@ -125,17 +139,14 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
   const newHarmonie = harmonie.replace('4.33 287.0 9.3', '17.0 287.0 9.3');
   let child: ChildProcess | undefined;
   let mock: Server | undefined;
-  let editedBroken = false;
-  let editedOnlyRain = false;
-  let harmonieBroken = false;
-  let updated = false;
+  const modes: CottageModes = { editedBroken: false, editedOnlyRain: false, harmonieBroken: false, updated: false };
   try {
     execFileSync('go', ['build', '-o', binary, './cmd/weather-station'], { cwd: root });
     mock = createServer((req, res) => {
       const query = new URL(req.url!, 'http://localhost').searchParams.get('storedquery_id') ?? '';
-      if (query.includes('edited')) res.end(editedBroken ? '<broken>' : editedOnlyRain ? rainOnly : edited);
-      else if (query.includes('harmonie')) res.end(harmonieBroken ? '<broken>' : updated ? newHarmonie : harmonie);
-      else res.end(query.includes('observations') ? (updated ? newObservation : observation) : waterForecast);
+      if (query.includes('edited')) res.end(modes.editedBroken ? '<broken>' : modes.editedOnlyRain ? rainOnly : edited);
+      else if (query.includes('harmonie')) res.end(modes.harmonieBroken ? '<broken>' : modes.updated ? newHarmonie : harmonie);
+      else res.end(query.includes('observations') ? (modes.updated ? newObservation : observation) : waterForecast);
     });
     await new Promise<void>(resolve => mock!.listen(0, '127.0.0.1', resolve));
     const sourcePort = (mock.address() as { port: number }).port;
@@ -170,6 +181,22 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
         if (!running.kill('SIGTERM')) reject(new Error('Go process did not stop'));
       });
     }
+    await run({ url, modes, start, stop });
+  } finally {
+    if (child) {
+      const running = child;
+      await new Promise<void>(resolve => {
+        running.once('exit', () => resolve());
+        if (!running.kill('SIGTERM')) resolve();
+      });
+    }
+    if (mock) await new Promise<void>(resolve => mock!.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('mökkisää: tuntisade, aukko ja tuulilähteet näkyvät koko ketjussa', async ({ page }) => {
+  await withCottageEnvironment(async ({ url, start }) => {
     await start('full');
     await page.setViewportSize({ width: 360, height: 768 });
     await page.goto(url);
@@ -184,18 +211,17 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
     await expect(page.getByText('Ilmatieteen laitoksen avoin data', { exact: false }).last()).toContainText('HARMONIE');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
-    await stop();
+  });
+});
 
-    for (const failure of ['fetch', 'rain-only']) {
-      if (failure === 'rain-only') {
-        editedBroken = false;
-        updated = false;
-        await start('full');
-        await stop();
-      }
-      editedBroken = failure === 'fetch';
-      editedOnlyRain = failure === 'rain-only';
-      updated = true;
+for (const failure of ['fetch', 'rain-only'] as const) {
+  test(`mökkisää: ${failure} säilyttää Edited-välimuistin ja muut lähteet päivittyvät`, async ({ page }) => {
+    await withCottageEnvironment(async ({ url, modes, start, stop }) => {
+      await start('full');
+      await stop();
+      modes.editedBroken = failure === 'fetch';
+      modes.editedOnlyRain = failure === 'rain-only';
+      modes.updated = true;
       await start('full', 'error', 'success', '2026-12-07T23:50:00Z');
       const state = await (await fetch(`${url}/api/weather/cottage`)).json();
       expect(state.edited.fetchError).toBe(true);
@@ -204,52 +230,55 @@ test('mökkisää: lähteiden häiriöeristys ja välimuisti lähteestä näkym�
       expect(state.edited.metadata.fetchedAt).toBe('2026-12-07T23:43:00Z');
       expect(state.edited.coverage.precipitation).toBe('2026-12-08T02:00:00Z');
       await page.goto(url);
+      const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
       await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
       await expect(page.locator('p').filter({ hasText: /Edited: Tuore/ })).toContainText('Viiteaika: 8.12. klo 00.40 UTC+2');
       await expect(page.getByText(/Edited Tuntisade: viimeinen arvo 8.12. klo 04.00 UTC\+2/)).toBeVisible();
       await expect(region.locator('tbody tr').nth(2).locator('td').last()).toContainText('0,3 mm');
       await expect(region.locator('tbody tr').first().locator('td').nth(5)).toHaveText('17');
       await expect(page.getByText('35,2 cm', { exact: true })).toBeVisible();
-      await stop();
-    }
-    editedOnlyRain = false;
-    updated = false;
-    editedBroken = true;
+    });
+  });
+}
+
+test('mökkisää: Editedin häiriö tyhjällä välimuistilla ei estä muita lähteitä', async ({ page }) => {
+  await withCottageEnvironment(async ({ url, modes, start }) => {
+    modes.editedBroken = true;
     await start('empty-edited', 'error', 'success');
     await page.goto(url);
+    const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
     await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
     await expect(region.locator('tbody tr').first()).toContainText('Puuttuu');
     await expect(region.locator('tbody tr').first().locator('td').nth(5)).not.toHaveText('Puuttuu');
     await expect(region.locator('tbody tr')).toHaveCount(48);
     await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
-    await stop();
+  });
+});
 
-    editedBroken = false;
-    harmonieBroken = true;
+test('mökkisää: HARMONIEn häiriö tyhjällä välimuistilla ei estä Editediä', async ({ page }) => {
+  await withCottageEnvironment(async ({ url, modes, start }) => {
+    modes.harmonieBroken = true;
     await start('empty-harmonie', 'success', 'error');
     await page.goto(url);
+    const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
     await expect(page.getByText(/HARMONIE-ennusteen haussa on häiriö/)).toBeVisible();
     await expect(region.locator('tbody tr').first().locator('img')).toBeVisible();
     await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
-    await stop();
+  });
+});
 
-    editedBroken = true;
+test('mökkisää: molempien lähteiden häiriö säilyttää välimuistin', async ({ page }) => {
+  await withCottageEnvironment(async ({ url, modes, start, stop }) => {
+    await start('full');
+    await stop();
+    modes.editedBroken = true;
+    modes.harmonieBroken = true;
     await start('full', 'error', 'error');
     await page.goto(url);
+    const region = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' });
     await expect(region.locator('tbody tr').first().locator('img')).toBeVisible();
     await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
     await expect(page.getByText(/HARMONIE-ennusteen haussa on häiriö/)).toBeVisible();
     await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
-    await stop();
-  } finally {
-    if (child) {
-      const running = child;
-      await new Promise<void>(resolve => {
-        running.once('exit', () => resolve());
-        if (!running.kill('SIGTERM')) resolve();
-      });
-    }
-    if (mock) await new Promise<void>(resolve => mock!.close(() => resolve()));
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
