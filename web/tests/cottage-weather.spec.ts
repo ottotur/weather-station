@@ -334,6 +334,25 @@ test('nolla, sadeaukot ja erillinen kattavuus säilyvät tuulivalinnasta riippum
   }
 });
 
+test('pienet sademäärät pyöristetään näyttöä varten enintään kahteen desimaaliin', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-08T11:00:00Z',
+    points: [
+      { ...forecast.points[0], time: '2026-12-08T13:00:00Z', precipitation: 0.065 },
+      { ...forecast.points[0], time: '2026-12-08T14:00:00Z', precipitation: 0.001 },
+      { ...forecast.points[0], time: '2026-12-08T15:00:00Z', precipitation: 0 },
+      { ...forecast.points[0], time: '2026-12-08T16:00:00Z', precipitation: null }
+    ]
+  };
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
+  await page.goto('/');
+  const rows = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' }).locator('tbody tr');
+  await expect(rows.nth(0).locator('td').last()).toContainText('0,07 mm');
+  await expect(rows.nth(1).locator('td').last()).toContainText('0 mm');
+  await expect(rows.nth(2).locator('td').last()).toContainText('0 mm');
+  await expect(rows.nth(3).locator('td').last()).toHaveText('Puuttuu');
+});
+
 test('kuluva sadeaukko säilyy kellon edetessä ja uudessa API-vastauksessa', async ({ page }) => {
   const firstTime = '2026-12-08T12:59:50Z';
   const gap = {

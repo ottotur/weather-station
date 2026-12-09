@@ -226,6 +226,33 @@ func TestWeatherSourceJSONContract(t *testing.T) {
 	}
 }
 
+func TestEditedPrecipitationPreservesSourcePrecision(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	temp, first, second := 5.0, 0.065, 0.001
+	f := &weather.Forecast{AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []weather.Point{
+			{Time: now.Add(time.Hour), Temperature: &temp, Precipitation: &first},
+			{Time: now.Add(2 * time.Hour), Temperature: &temp, Precipitation: &second},
+		}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	var response struct {
+		Edited struct {
+			Points []weather.Point `json:"points"`
+		} `json:"edited"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	points := response.Edited.Points
+	if len(points) != 2 || points[0].Precipitation == nil || *points[0].Precipitation != first ||
+		points[1].Precipitation == nil || *points[1].Precipitation != second {
+		t.Fatalf("precipitation precision changed: %s", w.Body.String())
+	}
+}
+
 func TestPrecipitationWindow(t *testing.T) {
 	base := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	now := base
