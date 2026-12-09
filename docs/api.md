@@ -87,10 +87,13 @@ Viimeisimmän yrityksen virhe ilmoitetaan heti, myös ennen tätä rajaa.
 
 `points` sisältää ajat `serverTime ≤ time ≤ serverTime + 48 h`, myös puuttuvat
 kentät `null`-arvoina. Lähdeaikojen välisiin kokonaisiin tunteihin lisätään
-null-rivejä aukkojen näyttämiseksi: ne eivät ole lähteen palauttamia arvoja.
+null-rivejä aukkojen näyttämiseksi, kun lähdepisteiden väli ylittää tunnin:
+ne eivät ole lähteen palauttamia arvoja.
 Editedin kahden lähdepisteen välinen aukkorivi säilyy myös silloin, kun
 edellinen piste on jo poistunut näyttöikkunasta. Ensimmäistä lähdepistettä
-edeltäviä tunteja ei päätellä puuttuviksi.
+edeltäviä tunteja ei päätellä puuttuviksi. Editedin aukkorivit kohdistetaan
+UTC-tasatunneille, vaikka niiden välissä olisi tasatunnista poikkeava
+lähdepiste; lähdepisteen muut kelvolliset tiedot säilyvät.
 `coverage` kertoo kullekin kentälle viimeisen **näytettävän** äärellisen arvon
 ajan tai `null`. Ajan kuluminen voi lyhentää kattavuutta ilman uutta hakua.
 Editedin `precipitation` on edeltävän täyden tunnin määrä, jonka UTC-loppuaika

@@ -81,7 +81,14 @@ type harmonieWeatherResponse struct {
 	Source   weatherSourceInfo `json:"source"`
 }
 
-func weatherPoints(f *weather.Forecast, now time.Time, preserveLeadingGap bool) ([]weather.Point, weatherCoverage) {
+type weatherGapPolicy uint8
+
+const (
+	editedGaps weatherGapPolicy = iota
+	harmonieGaps
+)
+
+func weatherPoints(f *weather.Forecast, now time.Time, policy weatherGapPolicy) ([]weather.Point, weatherCoverage) {
 	points := []weather.Point{}
 	var last weatherCoverage
 	if f == nil {
@@ -99,11 +106,14 @@ func weatherPoints(f *weather.Forecast, now time.Time, preserveLeadingGap bool) 
 		var gapAfter time.Time
 		if len(points) > 0 {
 			gapAfter = points[len(points)-1].Time
-		} else if preserveLeadingGap {
+		} else if policy == editedGaps {
 			gapAfter = previous
 		}
-		if !gapAfter.IsZero() {
+		if !gapAfter.IsZero() && p.Time.Sub(gapAfter) > time.Hour {
 			t := gapAfter.Add(time.Hour)
+			if policy == editedGaps {
+				t = gapAfter.UTC().Truncate(time.Hour).Add(time.Hour)
+			}
 			if t.Before(now) {
 				t = t.Add((now.Sub(t) / time.Hour) * time.Hour)
 				if t.Before(now) {
@@ -151,7 +161,7 @@ func sourceInfo(dataset string) weatherSourceInfo {
 }
 
 func editedWeather(snapshot weather.Snapshot, now time.Time) editedWeatherResponse {
-	points, coverage := weatherPoints(snapshot.Forecast, now, true)
+	points, coverage := weatherPoints(snapshot.Forecast, now, editedGaps)
 	currentHourStart := now.UTC().Truncate(time.Hour)
 	windowEnd := now.Add(48 * time.Hour)
 	editedPoints := make([]editedWeatherPoint, 0, len(points))
@@ -180,7 +190,7 @@ func editedWeather(snapshot weather.Snapshot, now time.Time) editedWeatherRespon
 }
 
 func harmonieWeather(snapshot weather.Snapshot, now time.Time) harmonieWeatherResponse {
-	points, coverage := weatherPoints(snapshot.Forecast, now, false)
+	points, coverage := weatherPoints(snapshot.Forecast, now, harmonieGaps)
 	for i := range points {
 		points[i].Precipitation = nil
 	}

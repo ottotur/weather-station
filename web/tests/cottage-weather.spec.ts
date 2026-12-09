@@ -271,6 +271,53 @@ test('erillisten lähdejaksojen väli säilyy puuttuvina UTC-tunteina', async ({
   await expect(rows).toHaveCount(1);
 });
 
+test('tasatunnista poikkeavan pisteen jälkeiset aukot ovat tasatunneilla', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-08T12:00:00Z',
+    points: [
+      { ...forecast.points[0], time: '2026-12-08T15:00:00Z', precipitation: 0.3 },
+      { ...forecast.points[0], time: '2026-12-08T15:30:00Z', temperature: 7, precipitation: null },
+      { ...forecast.points[0], time: '2026-12-08T18:00:00Z', temperature: 8, precipitation: null }
+    ]
+  };
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' });
+  const rows = section.locator('tbody tr');
+  await expect(rows).toHaveCount(5);
+  for (const [index, time] of [
+    '8.12. klo 17.00 UTC+2',
+    '8.12. klo 17.30 UTC+2',
+    '8.12. klo 18.00 UTC+2',
+    '8.12. klo 19.00 UTC+2',
+    '8.12. klo 20.00 UTC+2'
+  ].entries()) {
+    await expect(rows.nth(index).getByRole('rowheader')).toHaveText(time);
+  }
+  await expect(rows.nth(1).locator('td').nth(1)).toHaveText('7');
+  await expect(rows.nth(1).locator('td').last()).toHaveText('Puuttuu');
+  for (const index of [2, 3]) {
+    await expect(rows.nth(index).locator('td').last()).toHaveText('Puuttuu');
+  }
+  await expect(rows.nth(4).locator('td').nth(1)).toHaveText('8');
+});
+
+test('tunnin välein tulevien tasatunnista poikkeavien pisteiden väliin ei lisätä aukkoa', async ({ page }) => {
+  const edited = {
+    ...forecast, serverTime: '2026-12-08T12:00:00Z',
+    points: [
+      { ...forecast.points[0], time: '2026-12-08T15:59:00Z', temperature: 5 },
+      { ...forecast.points[0], time: '2026-12-08T16:59:00Z', temperature: 7 }
+    ]
+  };
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(edited) }));
+  await page.goto('/');
+  const rows = page.getByRole('region', { name: 'Testimökin sää- ja tuuliennuste' }).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('td').nth(1)).toHaveText('5');
+  await expect(rows.nth(1).locator('td').nth(1)).toHaveText('7');
+});
+
 test('tuntisade näyttää Suomen ajan vuorokausirajat ja toistuvan tunnin', async ({ page }) => {
   const edited = {
     ...forecast, serverTime: '2026-12-07T20:00:00Z',

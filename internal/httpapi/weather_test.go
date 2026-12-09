@@ -414,6 +414,79 @@ func TestPrecipitationCoverageAfterGapAndOffHour(t *testing.T) {
 		offHour["temperature"] != 5.0 || !gapExists || gap["precipitation"] != nil {
 		t.Fatalf("unexpected values: %v", byTime)
 	}
+	for _, at := range []string{"2026-12-08T16:00:00Z", "2026-12-08T17:00:00Z"} {
+		point, exists := byTime[at]
+		if !exists || point["precipitation"] != nil || point["temperature"] != nil {
+			t.Errorf("missing hourly gap at %s: %v", at, point)
+		}
+	}
+	for _, at := range []string{"2026-12-08T16:30:00Z", "2026-12-08T17:30:00Z"} {
+		if _, exists := byTime[at]; exists {
+			t.Errorf("invented off-hour gap at %s", at)
+		}
+	}
+	now = time.Date(2026, 12, 8, 15, 45, 0, 0, time.UTC)
+	w = httptest.NewRecorder()
+	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	response = nil
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	points := response["edited"].(map[string]any)["points"].([]any)
+	want := []string{"2026-12-08T16:00:00Z", "2026-12-08T17:00:00Z", "2026-12-08T18:00:00Z"}
+	if len(points) != len(want) {
+		t.Fatalf("moving window: got %v, want %v", points, want)
+	}
+	for i, at := range want {
+		if points[i].(map[string]any)["time"] != at {
+			t.Errorf("moving window point %d: got %v, want %s", i, points[i], at)
+		}
+	}
+}
+
+func TestEditedConsecutiveOffHourPointsDoNotCreateGaps(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	temp := 5.0
+	f := &weather.Forecast{AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []weather.Point{
+			{Time: now.Add(3*time.Hour + 59*time.Minute), Temperature: &temp},
+			{Time: now.Add(4*time.Hour + 59*time.Minute), Temperature: &temp},
+		}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{f}, clock), Now: clock}
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	var response struct {
+		Edited struct {
+			Points []weather.Point `json:"points"`
+		} `json:"edited"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	points := response.Edited.Points
+	if len(points) != 2 || !points[0].Time.Equal(f.Points[0].Time) || !points[1].Time.Equal(f.Points[1].Time) {
+		t.Fatalf("consecutive points gained gap rows: %s", w.Body.String())
+	}
+}
+
+func TestHarmonieOffHourGapBehaviorUnchanged(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	f := &weather.Forecast{Points: []weather.Point{
+		{Time: now.Add(3 * time.Hour)},
+		{Time: now.Add(3*time.Hour + 30*time.Minute)},
+		{Time: now.Add(6 * time.Hour)},
+	}}
+	points, _ := weatherPoints(f, now, harmonieGaps)
+	want := []time.Time{now.Add(3 * time.Hour), now.Add(3*time.Hour + 30*time.Minute), now.Add(4*time.Hour + 30*time.Minute), now.Add(5*time.Hour + 30*time.Minute), now.Add(6 * time.Hour)}
+	if len(points) != len(want) {
+		t.Fatalf("HARMONIE points changed: %+v", points)
+	}
+	for i, at := range want {
+		if !points[i].Time.Equal(at) {
+			t.Errorf("HARMONIE point %d: got %v, want %v", i, points[i].Time, at)
+		}
+	}
 }
 
 func TestEditedGapSurvivesMovingWindow(t *testing.T) {
@@ -476,15 +549,15 @@ func TestLeadingGapRequiresEarlierEditedPoint(t *testing.T) {
 		{Time: time.Date(2026, 12, 8, 13, 0, 0, 0, time.UTC)},
 		{Time: time.Date(2026, 12, 8, 15, 0, 0, 0, time.UTC)},
 	}}
-	edited, _ := weatherPoints(f, now, true)
-	harmonie, _ := weatherPoints(f, now, false)
+	edited, _ := weatherPoints(f, now, editedGaps)
+	harmonie, _ := weatherPoints(f, now, harmonieGaps)
 	if len(edited) != 2 || !edited[0].Time.Equal(time.Date(2026, 12, 8, 14, 0, 0, 0, time.UTC)) {
 		t.Fatalf("missing edited gap: %+v", edited)
 	}
 	if len(harmonie) != 1 || !harmonie[0].Time.Equal(f.Points[1].Time) {
 		t.Fatalf("HARMONIE behavior changed: %+v", harmonie)
 	}
-	edited, _ = weatherPoints(&weather.Forecast{Points: f.Points[1:]}, now, true)
+	edited, _ = weatherPoints(&weather.Forecast{Points: f.Points[1:]}, now, editedGaps)
 	if len(edited) != 1 || !edited[0].Time.Equal(f.Points[1].Time) {
 		t.Fatalf("gap invented before first source point: %+v", edited)
 	}

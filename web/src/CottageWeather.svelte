@@ -73,8 +73,12 @@
     const result: { time: string; edited?: Point; harmonie?: Point }[] = [];
     for (const [time, row] of ordered) {
       if (result.length) {
-        for (let gap = Date.parse(result[result.length - 1].time) + 3_600_000; gap < time; gap += 3_600_000) {
-          result.push({ time: new Date(gap).toISOString() });
+        const hour = 3_600_000;
+        const previous = Date.parse(result[result.length - 1].time);
+        if (time - previous > hour) {
+          for (let gap = Math.floor(previous / hour) * hour + hour; gap < time; gap += hour) {
+            result.push({ time: new Date(gap).toISOString() });
+          }
         }
       }
       result.push(row);
