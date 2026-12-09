@@ -159,6 +159,15 @@ func TestEditedFeelsLikeAPI(t *testing.T) {
 	if _, ok := h["points"].([]any)[0].(map[string]any)["feelsLike"]; ok {
 		t.Fatal("HARMONIE point contains feelsLike")
 	}
+	f.Points[4].FeelsLike = &zero
+	edited = read()["edited"].(map[string]any)
+	points = edited["points"].([]any)
+	last := points[len(points)-1].(map[string]any)
+	if last["time"] != "2026-12-10T12:00:00Z" || last["feelsLike"] != zero ||
+		edited["coverage"].(map[string]any)["feelsLike"] != "2026-12-10T12:00:00Z" {
+		t.Fatalf("48-hour feels-like boundary not included: %+v", edited)
+	}
+	f.Points[4].FeelsLike = nil
 	f.Points[5].FeelsLike = nil
 	now = now.Add(2 * time.Hour)
 	edited = read()["edited"].(map[string]any)

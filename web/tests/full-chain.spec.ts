@@ -229,9 +229,18 @@ test('mökkisää: tuntisade, aukko ja tuulilähteet näkyvät koko ketjussa', a
       await expect(rows.nth(2).locator('td').nth(2)).toHaveText('Puuttuu');
       await expect(region.getByRole('columnheader', { name: /Edited Keskituuli/ })).toHaveCount(choice === 'HARMONIE' ? 0 : 1);
       await expect(region.getByRole('columnheader', { name: /HARMONIE Keskituuli/ })).toHaveCount(choice === 'Edited' ? 0 : 1);
+      if (choice !== 'HARMONIE') {
+        await expect(rows.nth(0).locator('td').nth(3)).toHaveText('3,2');
+        await expect(rows.nth(0).locator('td').nth(4)).toHaveText('7,7');
+        await expect(rows.nth(0).locator('td').nth(5)).toHaveText('276');
+      }
       if (choice !== 'Edited') {
+        const windColumn = choice === 'Molemmat' ? 6 : 3;
+        await expect(rows.nth(0).locator('td').nth(windColumn)).toHaveText('4,33');
+        await expect(rows.nth(0).locator('td').nth(windColumn + 1)).toHaveText('9,3');
+        await expect(rows.nth(0).locator('td').nth(windColumn + 2)).toHaveText('287');
         await expect(rows.nth(3).locator('td').nth(2)).toHaveText('Puuttuu');
-        await expect(rows.nth(3).locator('td').nth(choice === 'Molemmat' ? 6 : 3)).not.toHaveText('Puuttuu');
+        await expect(rows.nth(3).locator('td').nth(windColumn)).toHaveText('4,03');
       }
     }
   });
