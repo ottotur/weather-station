@@ -23,12 +23,63 @@ type weatherCoverage struct {
 	WeatherSymbol *time.Time `json:"weatherSymbol"`
 }
 
-type cottageWeatherSource uint8
+type weatherUnits struct {
+	weather.Units
+	WeatherSymbol string `json:"weatherSymbol"`
+}
 
-const (
-	editedWeatherSource cottageWeatherSource = iota
-	harmonieWeatherSource
-)
+type editedWeatherUnits struct {
+	weatherUnits
+	Precipitation string `json:"precipitation"`
+}
+
+type editedWeatherCoverage struct {
+	weatherCoverage
+	Precipitation *time.Time `json:"precipitation"`
+}
+
+type editedWeatherPoint struct {
+	weather.Point
+	Precipitation *float64 `json:"precipitation"`
+}
+
+type weatherMetadata struct {
+	Returned     weather.Location `json:"returned"`
+	AnalysisTime time.Time        `json:"analysisTime"`
+	ResultTime   time.Time        `json:"resultTime"`
+	FetchedAt    time.Time        `json:"fetchedAt"`
+}
+
+type weatherSourceState struct {
+	Status       string           `json:"status"`
+	FetchError   bool             `json:"fetchError"`
+	FetchErrorAt time.Time        `json:"fetchErrorAt"`
+	Attempt      weather.Attempt  `json:"attempt"`
+	Metadata     *weatherMetadata `json:"metadata"`
+}
+
+type weatherSourceInfo struct {
+	Name       string `json:"name"`
+	Dataset    string `json:"dataset"`
+	Licence    string `json:"licence"`
+	LicenceURL string `json:"licenceUrl"`
+}
+
+type editedWeatherResponse struct {
+	Units editedWeatherUnits `json:"units"`
+	weatherSourceState
+	Coverage editedWeatherCoverage `json:"coverage"`
+	Points   []editedWeatherPoint  `json:"points"`
+	Source   weatherSourceInfo     `json:"source"`
+}
+
+type harmonieWeatherResponse struct {
+	Units weatherUnits `json:"units"`
+	weatherSourceState
+	Coverage weatherCoverage   `json:"coverage"`
+	Points   []weather.Point   `json:"points"`
+	Source   weatherSourceInfo `json:"source"`
+}
 
 func weatherPoints(f *weather.Forecast, now time.Time, preserveLeadingGap bool) ([]weather.Point, weatherCoverage) {
 	points := []weather.Point{}
@@ -84,87 +135,61 @@ func weatherPoints(f *weather.Forecast, now time.Time, preserveLeadingGap bool) 
 	return points, last
 }
 
-func weatherSource(snapshot weather.Snapshot, now time.Time, source cottageWeatherSource) any {
-	isEdited := source == editedWeatherSource
-	dataset := "HARMONIE (MEPS) -pistesääennuste"
-	if isEdited {
-		dataset = "Edited-ennuste"
-	}
-	points, coverage := weatherPoints(snapshot.Forecast, now, isEdited)
-	units := any(struct {
-		weather.Units
-		WeatherSymbol string `json:"weatherSymbol"`
-	}{weather.ForecastUnits(), "index"})
-	responsePoints := any(points)
-	responseCoverage := any(coverage)
-	if !isEdited {
-		for i := range points {
-			points[i].Precipitation = nil
-		}
-	}
-	if isEdited {
-		currentHourStart := now.UTC().Truncate(time.Hour)
-		windowEnd := now.Add(48 * time.Hour)
-		type editedPoint struct {
-			weather.Point
-			Precipitation *float64 `json:"precipitation"`
-		}
-		editedPoints := make([]editedPoint, 0, len(points))
-		var precipitationCoverage *time.Time
-		for _, p := range points {
-			rain := p.Precipitation
-			isHourly := p.Time.Equal(p.Time.Truncate(time.Hour))
-			startsInWindow := !p.Time.Add(-time.Hour).Before(currentHourStart)
-			endsInWindow := !p.Time.After(windowEnd)
-			if !isHourly || !startsInWindow || !endsInWindow {
-				rain = nil
-			}
-			if rain != nil {
-				t := p.Time
-				precipitationCoverage = &t
-			}
-			editedPoints = append(editedPoints, editedPoint{p, rain})
-		}
-		responsePoints = editedPoints
-		responseCoverage = struct {
-			weatherCoverage
-			Precipitation *time.Time `json:"precipitation"`
-		}{coverage, precipitationCoverage}
-		units = struct {
-			weather.Units
-			WeatherSymbol string `json:"weatherSymbol"`
-			Precipitation string `json:"precipitation"`
-		}{weather.ForecastUnits(), "index", "mm"}
-	}
-	var metadata *struct {
-		Returned     weather.Location `json:"returned"`
-		AnalysisTime time.Time        `json:"analysisTime"`
-		ResultTime   time.Time        `json:"resultTime"`
-		FetchedAt    time.Time        `json:"fetchedAt"`
-	}
+func sourceState(snapshot weather.Snapshot, now time.Time) weatherSourceState {
+	var metadata *weatherMetadata
 	if f := snapshot.Forecast; f != nil {
-		metadata = &struct {
-			Returned     weather.Location `json:"returned"`
-			AnalysisTime time.Time        `json:"analysisTime"`
-			ResultTime   time.Time        `json:"resultTime"`
-			FetchedAt    time.Time        `json:"fetchedAt"`
-		}{f.Returned, f.AnalysisTime, f.ResultTime, f.FetchedAt}
+		metadata = &weatherMetadata{f.Returned, f.AnalysisTime, f.ResultTime, f.FetchedAt}
 	}
-	return struct {
-		Units        any               `json:"units"`
-		Status       string            `json:"status"`
-		FetchError   bool              `json:"fetchError"`
-		FetchErrorAt time.Time         `json:"fetchErrorAt"`
-		Attempt      weather.Attempt   `json:"attempt"`
-		Metadata     any               `json:"metadata"`
-		Coverage     any               `json:"coverage"`
-		Points       any               `json:"points"`
-		Source       map[string]string `json:"source"`
-	}{
-		Units:  units,
+	return weatherSourceState{
 		Status: snapshot.Status(now), FetchError: snapshot.FetchError(now), FetchErrorAt: snapshot.FetchErrorAt(), Attempt: snapshot.Attempt,
-		Metadata: metadata, Coverage: responseCoverage, Points: responsePoints,
-		Source: map[string]string{"name": "Ilmatieteen laitos", "dataset": dataset, "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"},
+		Metadata: metadata,
+	}
+}
+
+func sourceInfo(dataset string) weatherSourceInfo {
+	return weatherSourceInfo{"Ilmatieteen laitos", dataset, "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"}
+}
+
+func editedWeather(snapshot weather.Snapshot, now time.Time) editedWeatherResponse {
+	points, coverage := weatherPoints(snapshot.Forecast, now, true)
+	currentHourStart := now.UTC().Truncate(time.Hour)
+	windowEnd := now.Add(48 * time.Hour)
+	editedPoints := make([]editedWeatherPoint, 0, len(points))
+	var precipitationCoverage *time.Time
+	for _, p := range points {
+		rain := p.Precipitation
+		isHourly := p.Time.Equal(p.Time.Truncate(time.Hour))
+		startsInWindow := !p.Time.Add(-time.Hour).Before(currentHourStart)
+		endsInWindow := !p.Time.After(windowEnd)
+		if !isHourly || !startsInWindow || !endsInWindow {
+			rain = nil
+		}
+		if rain != nil {
+			t := p.Time
+			precipitationCoverage = &t
+		}
+		editedPoints = append(editedPoints, editedWeatherPoint{p, rain})
+	}
+	return editedWeatherResponse{
+		Units:              editedWeatherUnits{weatherUnits{weather.ForecastUnits(), "index"}, "mm"},
+		weatherSourceState: sourceState(snapshot, now),
+		Coverage:           editedWeatherCoverage{coverage, precipitationCoverage},
+		Points:             editedPoints,
+		Source:             sourceInfo("Edited-ennuste"),
+	}
+}
+
+func harmonieWeather(snapshot weather.Snapshot, now time.Time) harmonieWeatherResponse {
+	points, coverage := weatherPoints(snapshot.Forecast, now, false)
+	for i := range points {
+		points[i].Precipitation = nil
+	}
+	return harmonieWeatherResponse{
+		Units:              weatherUnits{weather.ForecastUnits(), "index"},
+		weatherSourceState: sourceState(snapshot, now),
+		Coverage:           coverage,
+		Points:             points,
+		Source:             sourceInfo("HARMONIE (MEPS) -pistesääennuste"),
 	}
 }
 
@@ -188,15 +213,15 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		harmonie = a.Harmonie.Snapshot()
 	}
 	response := struct {
-		SchemaVersion int              `json:"schemaVersion"`
-		ServerTime    time.Time        `json:"serverTime"`
-		Requested     weather.Location `json:"requested"`
-		Edited        any              `json:"edited"`
-		Harmonie      any              `json:"harmonie"`
+		SchemaVersion int                     `json:"schemaVersion"`
+		ServerTime    time.Time               `json:"serverTime"`
+		Requested     weather.Location        `json:"requested"`
+		Edited        editedWeatherResponse   `json:"edited"`
+		Harmonie      harmonieWeatherResponse `json:"harmonie"`
 	}{
 		SchemaVersion: 2, ServerTime: now, Requested: requested,
-		Edited:   weatherSource(edited, now, editedWeatherSource),
-		Harmonie: weatherSource(harmonie, now, harmonieWeatherSource),
+		Edited:   editedWeather(edited, now),
+		Harmonie: harmonieWeather(harmonie, now),
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

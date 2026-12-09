@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -173,6 +174,55 @@ func TestEditedPrecipitationAPI(t *testing.T) {
 	}
 	if _, ok := h["points"].([]any)[0].(map[string]any)["precipitation"]; ok {
 		t.Fatal("HARMONIE point changed")
+	}
+}
+
+func TestWeatherSourceJSONContract(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	temp, wind, zero := 5.0, 4.0, 0.0
+	location := weather.DefaultCottageLocation()
+	edited := &weather.Forecast{Returned: location, AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []weather.Point{
+			{Time: now.Add(time.Hour), Temperature: &temp, Precipitation: &zero},
+			{Time: now.Add(2 * time.Hour), Temperature: &temp},
+		}}
+	harmonie := &weather.Forecast{Returned: location, AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []weather.Point{{Time: now.Add(time.Hour), WindSpeed: &wind}}}
+	clock := func() time.Time { return now }
+	api := CottageWeatherAPI{Service: weather.NewService(nil, weatherStore{edited}, clock), Harmonie: weather.NewService(nil, weatherStore{harmonie}, clock), Now: clock}
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	var got, want any
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	const expected = `{
+	  "schemaVersion": 2, "serverTime": "2026-12-08T12:00:00Z",
+	  "requested": {"latitude": 60.434318, "longitude": 26.687825},
+	  "edited": {
+	    "units": {"temperature":"degC","windSpeed":"m/s","windGust":"m/s","windDirection":"deg","weatherSymbol":"index","precipitation":"mm"},
+	    "status":"fresh","fetchError":false,"fetchErrorAt":"2026-12-08T14:00:00Z",
+	    "attempt":{"lastAttemptAt":null,"result":"pending","errorCode":null},
+	    "metadata":{"returned":{"latitude":60.434318,"longitude":26.687825},"analysisTime":"2026-12-08T11:00:00Z","resultTime":"2026-12-08T12:00:00Z","fetchedAt":"2026-12-08T12:00:00Z"},
+	    "coverage":{"temperature":"2026-12-08T14:00:00Z","windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":"2026-12-08T13:00:00Z"},
+	    "points":[{"time":"2026-12-08T13:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":0},{"time":"2026-12-08T14:00:00Z","temperature":5,"windSpeed":null,"windGust":null,"windDirection":null,"weatherSymbol":null,"precipitation":null}],
+	    "source":{"name":"Ilmatieteen laitos","dataset":"Edited-ennuste","licence":"CC BY 4.0","licenceUrl":"https://creativecommons.org/licenses/by/4.0/"}
+	  },
+	  "harmonie": {
+	    "units":{"temperature":"degC","windSpeed":"m/s","windGust":"m/s","windDirection":"deg","weatherSymbol":"index"},
+	    "status":"fresh","fetchError":false,"fetchErrorAt":"2026-12-08T14:00:00Z",
+	    "attempt":{"lastAttemptAt":null,"result":"pending","errorCode":null},
+	    "metadata":{"returned":{"latitude":60.434318,"longitude":26.687825},"analysisTime":"2026-12-08T11:00:00Z","resultTime":"2026-12-08T12:00:00Z","fetchedAt":"2026-12-08T12:00:00Z"},
+	    "coverage":{"temperature":null,"windSpeed":"2026-12-08T13:00:00Z","windGust":null,"windDirection":null,"weatherSymbol":null},
+	    "points":[{"time":"2026-12-08T13:00:00Z","temperature":null,"windSpeed":4,"windGust":null,"windDirection":null,"weatherSymbol":null}],
+	    "source":{"name":"Ilmatieteen laitos","dataset":"HARMONIE (MEPS) -pistesääennuste","licence":"CC BY 4.0","licenceUrl":"https://creativecommons.org/licenses/by/4.0/"}
+	  }
+	}`
+	if err := json.Unmarshal([]byte(expected), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("weather JSON contract changed: %s", w.Body.String())
 	}
 }
 
