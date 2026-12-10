@@ -650,3 +650,164 @@ test('puuttuvan lähteen viiteaikaa ei päätellä toisen lähteen ajoista', asy
   await expect(page.locator('p').filter({ hasText: /HARMONIE: Puuttuu[\s\S]*Viiteaika: Puuttuu/ })).toBeVisible();
   await expect(page.locator('p').filter({ hasText: /Edited: Tuore[\s\S]*Viiteaika:/ })).toBeVisible();
 });
+
+test.describe('loppupäivän sade-ennuste', () => {
+  test.use({ timezoneId: 'UTC' });
+  const hour = 3_600_000;
+  const heading = 'Editedin sade-ennuste päivän jäljellä oleville täysille tunneille';
+  const pointsBetween = (start: string, count: number, amount = 1) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...forecast.points[0],
+      time: new Date(Date.parse(start) + index * hour).toISOString(),
+      precipitation: amount
+    }));
+  const summary = (page: import('@playwright/test').Page) =>
+    page.getByRole('heading', { name: heading }).locator('xpath=following-sibling::p[1]');
+  const freeze = async (page: import('@playwright/test').Page) => {
+    const time = new Date('2025-01-01T00:00:00Z');
+    await page.clock.install({ time });
+    await page.clock.pauseAt(time);
+  };
+
+  for (const [serverTime, amount, start] of [
+    ['2026-12-10T12:00:00Z', '10', '14.00'],
+    ['2026-12-10T12:00:00.000000001Z', '9', '15.00']
+  ]) {
+    test(`tasatunnin raja ${serverTime}`, async ({ page }) => {
+      await freeze(page);
+      const points = pointsBetween('2026-12-10T12:00:00Z', 11);
+      points[0].precipitation = 99;
+      await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+        ...api({ ...forecast, points }), serverTime
+      } }));
+      await page.goto('/');
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(summary(page)).toHaveText(`10.12. klo ${start} UTC+2 – 11.12. klo 00.00 UTC+2: ${amount} mm`);
+      await expect(page.locator('tbody tr').filter({ has: page.getByRole('rowheader', { name: '10.12. klo 15.00 UTC+2', exact: true }) }).locator('td').last())
+        .toContainText('10.12. klo 14.00 UTC+2 – 10.12. klo 15.00 UTC+2: 1 mm');
+    });
+  }
+
+  test('nolla ja erilaiset kattavuuspuutteet', async ({ page }) => {
+    await freeze(page);
+    let points: ({ precipitation: number | null } & Omit<ReturnType<typeof pointsBetween>[number], 'precipitation'>)[] =
+      pointsBetween('2026-12-10T13:00:00Z', 10, 0);
+    await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+      ...api({ ...forecast, points }), serverTime: '2026-12-10T12:00:00Z',
+      edited: { ...forecast, points, dailyPrecipitation: [{ date: '2026-12-11', amount: 3 }] }
+    } }));
+    await page.goto('/');
+    await expect(summary(page)).toContainText('0 mm');
+    const full = pointsBetween('2026-12-10T13:00:00Z', 10);
+    const cases = [
+      full.filter((_, i) => i !== 3),
+      full.map((p, i) => i === 3 ? { ...p, precipitation: null } : p),
+      full.map((p, i) => i === 3 ? { ...p, precipitation: -1 } : p),
+      [...full, full[3]],
+      full.slice(0, -1)
+    ];
+    for (const incomplete of cases) {
+      points = incomplete;
+      await page.reload();
+      await expect(summary(page)).toHaveText('10.12. klo 14.00 UTC+2 – 11.12. klo 00.00 UTC+2: Ennustettua sadekertymää ei ole saatavilla.');
+      await expect(summary(page)).not.toContainText('mm');
+      await expect(page.getByText('2026-12-11: 3 mm')).toBeVisible();
+      await expect(page.locator('tbody tr').first().locator('td').nth(1)).toHaveText('5');
+    }
+  });
+
+  test('päivän viimeinen täysi tunti', async ({ page }) => {
+    await freeze(page);
+    let serverTime = '2026-12-10T21:00:00Z';
+    const points = pointsBetween('2026-12-10T22:00:00Z', 1);
+    await page.route('**/api/weather/cottage', route => route.fulfill({ json: { ...api({ ...forecast, points }), serverTime } }));
+    await page.goto('/');
+    await expect(summary(page)).toContainText('23.00 UTC+2 – 11.12. klo 00.00 UTC+2: 1 mm');
+    serverTime = '2026-12-10T21:00:00.000000001Z';
+    await page.reload();
+    await expect(summary(page)).toHaveText('Päivässä ei ole jäljellä täysiä tunteja.');
+  });
+
+  test('kevätajan 23 tunnin päivä', async ({ page }) => {
+    await freeze(page);
+    const points = pointsBetween('2027-03-27T23:00:00Z', 23);
+    await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+      ...api({ ...forecast, points }), serverTime: '2027-03-27T22:00:00Z'
+    } }));
+    await page.goto('/');
+    await expect(summary(page)).toHaveText('28.3. klo 00.00 UTC+2 – 29.3. klo 00.00 UTC+3: 23 mm');
+  });
+
+  test('syysajan molemmat kolmeen alkavat tunnit', async ({ page }) => {
+    await freeze(page);
+    let serverTime = '2026-10-24T21:00:00Z';
+    const points = pointsBetween('2026-10-24T22:00:00Z', 25);
+    points[3].precipitation = 2;
+    points[4].precipitation = 3;
+    await page.route('**/api/weather/cottage', route => route.fulfill({ json: { ...api({ ...forecast, points }), serverTime } }));
+    await page.goto('/');
+    await expect(summary(page)).toHaveText('25.10. klo 00.00 UTC+3 – 26.10. klo 00.00 UTC+2: 28 mm');
+    serverTime = '2026-10-25T01:00:00Z';
+    await page.reload();
+    await expect(summary(page)).toHaveText('25.10. klo 03.00 UTC+2 – 26.10. klo 00.00 UTC+2: 23 mm');
+  });
+
+  test('Suomen keskiyö ilman uutta vastausta', async ({ page }) => {
+    await freeze(page);
+    const points = pointsBetween('2026-12-10T22:00:00Z', 25);
+    let calls = 0;
+    await page.route('**/api/weather/cottage', route => {
+      calls++;
+      return route.fulfill({ json: {
+        ...api({ ...forecast, points }), serverTime: '2026-12-10T21:59:58Z',
+        edited: { ...forecast, points, dailyPrecipitation: [{ date: '2026-12-11', amount: 24 }] }
+      } });
+    });
+    await page.goto('/');
+    await expect(page.getByText('2026-12-11: 24 mm')).toBeVisible();
+    await expect(summary(page)).toHaveText('Päivässä ei ole jäljellä täysiä tunteja.');
+    await page.clock.runFor(2000);
+    await expect(page.getByText('2026-12-11: 24 mm')).toHaveCount(0);
+    await expect(summary(page)).toHaveText('11.12. klo 00.00 UTC+2 – 12.12. klo 00.00 UTC+2: 24 mm');
+    await page.clock.runFor(1000);
+    await expect(summary(page)).toHaveText('11.12. klo 01.00 UTC+2 – 12.12. klo 00.00 UTC+2: 23 mm');
+    expect(calls).toBe(1);
+  });
+
+  test('Editedin lähdetila HARMONIE-valinnalla ja hakuhäiriössä', async ({ page }) => {
+    await freeze(page);
+    const points = pointsBetween('2026-12-10T14:00:00Z', 9);
+    let calls = 0;
+    await page.route('**/api/weather/cottage', route => {
+      calls++;
+      return route.fulfill({ json: {
+        ...api({ ...forecast, points }), serverTime: '2026-12-10T12:30:00Z',
+        edited: { ...forecast, points, fetchError: calls > 1, fetchErrorAt: '2026-12-11T00:00:00Z',
+          metadata: { ...forecast.metadata, analysisTime: '2026-12-09T23:30:00Z' } },
+        harmonie: { ...forecast, fetchErrorAt: '2026-12-11T00:00:00Z',
+          metadata: { ...forecast.metadata, analysisTime: '2026-12-10T11:30:00Z' } }
+      } });
+    });
+    await page.goto('/');
+    await page.getByLabel('HARMONIE', { exact: true }).check();
+    await page.clock.runFor(60_000);
+    await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
+    await expect(summary(page)).toContainText('9 mm');
+    await expect(page.locator('p').filter({ hasText: /Edited: Vanhentunut/ })).toContainText('Viiteaika: 10.12. klo 01.30 UTC+2');
+    await expect(page.locator('p').filter({ hasText: /HARMONIE: Tuore/ })).toContainText('Viiteaika: 10.12. klo 13.30 UTC+2');
+  });
+
+  test('yhteyskatkossa kertymä etenee kellon mukana', async ({ page }) => {
+    await freeze(page);
+    const points = pointsBetween('2026-12-10T14:00:00Z', 9);
+    let calls = 0;
+    await page.route('**/api/weather/cottage', route => ++calls === 1
+      ? route.fulfill({ json: { ...api({ ...forecast, points }), serverTime: '2026-12-10T12:30:00Z' } })
+      : route.abort());
+    await page.goto('/');
+    await expect(summary(page)).toContainText('9 mm');
+    await page.clock.fastForward('30:01');
+    await expect(page.getByText(/tuoreutta ei voi varmistaa/)).toBeVisible();
+    await expect(summary(page)).toHaveText('10.12. klo 16.00 UTC+2 – 11.12. klo 00.00 UTC+2: 8 mm');
+  });
+});
