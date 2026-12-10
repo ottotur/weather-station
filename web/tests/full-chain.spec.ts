@@ -98,6 +98,7 @@ type CottageModes = {
   editedBroken: boolean;
   editedBadFeelsLike: boolean;
   editedOnlyRain: boolean;
+  dailyFull: boolean;
   harmonieBroken: boolean;
   updated: boolean;
 };
@@ -135,6 +136,12 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
   const waterForecast = readFileSync(join(root, 'docs/feasibility/evidence/hamina-forecast.xml'));
   const rainOnly = edited.replace(/(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/, (_, start: string, values: string, end: string) =>
     `${start}\n${values.trim().split('\n').map(row => `NaN NaN NaN NaN NaN ${row.trim().split(/\s+/)[5]} NaN`).join('\n')}\n${end}`);
+  const editedDaily = edited.replace(/(<gml:doubleOrNilReasonTupleList>)([\s\S]*?)(<\/gml:doubleOrNilReasonTupleList>)/, (_, start: string, values: string, end: string) =>
+    `${start}\n${values.trim().split('\n').map((row, i) => {
+      const fields = row.trim().split(/\s+/);
+      if (i >= 24 && i <= 47) fields[5] = '0.125';
+      return fields.join(' ');
+    }).join('\n')}\n${end}`);
   const newObservation = observation.toString('utf8')
     .replaceAll('2026-11-16T17:', '2026-12-07T22:')
     .replaceAll('2026-11-16T18:', '2026-12-07T23:')
@@ -142,12 +149,12 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
   const newHarmonie = harmonie.replace('4.33 287.0 9.3', '17.0 287.0 9.3');
   let child: ChildProcess | undefined;
   let mock: Server | undefined;
-  const modes: CottageModes = { editedBroken: false, editedBadFeelsLike: false, editedOnlyRain: false, harmonieBroken: false, updated: false };
+  const modes: CottageModes = { editedBroken: false, editedBadFeelsLike: false, editedOnlyRain: false, dailyFull: false, harmonieBroken: false, updated: false };
   try {
     execFileSync('go', ['build', '-o', binary, './cmd/weather-station'], { cwd: root });
     mock = createServer((req, res) => {
       const query = new URL(req.url!, 'http://localhost').searchParams.get('storedquery_id') ?? '';
-      if (query.includes('edited')) res.end(modes.editedBroken ? '<broken>' : modes.editedBadFeelsLike ? edited.replace('param=FeelsLike&amp;language=eng', 'param=Wrong&amp;language=eng') : modes.editedOnlyRain ? rainOnly : edited);
+      if (query.includes('edited')) res.end(modes.editedBroken ? '<broken>' : modes.editedBadFeelsLike ? edited.replace('param=FeelsLike&amp;language=eng', 'param=Wrong&amp;language=eng') : modes.editedOnlyRain ? rainOnly : modes.dailyFull ? editedDaily : edited);
       else if (query.includes('harmonie')) res.end(modes.harmonieBroken ? '<broken>' : modes.updated ? newHarmonie : harmonie);
       else res.end(query.includes('observations') ? (modes.updated ? newObservation : observation) : waterForecast);
     });
@@ -197,6 +204,38 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('mökkisää: täysi vuorokausisade säilyy Edited-häiriössä muiden lähteiden päivittyessä', async ({ page }) => {
+  await withCottageEnvironment(async ({ url, modes, start, stop }) => {
+    modes.dailyFull = true;
+    await start('daily');
+    let state = await (await fetch(`${url}/api/weather/cottage`)).json();
+    expect(state.edited.dailyPrecipitation).toEqual([{ date: '2026-12-09', amount: 3 }]);
+    await page.goto(url);
+    await page.getByLabel('HARMONIE', { exact: true }).check();
+    const initialRows = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' }).locator('tbody tr');
+    await expect(initialRows.first().locator('td').nth(3)).toHaveText('4,33');
+    await expect(page.getByText('32,1 cm', { exact: true })).toBeVisible();
+    await expect(page.getByText('2026-12-09: 3 mm')).toBeVisible();
+    await stop();
+    modes.editedBroken = true;
+    modes.updated = true;
+    await start('daily', 'error', 'success', '2026-12-07T23:50:00Z');
+    state = await (await fetch(`${url}/api/weather/cottage`)).json();
+    expect(state.edited.dailyPrecipitation).toEqual([{ date: '2026-12-09', amount: 3 }]);
+    expect(state.edited.fetchError).toBe(true);
+    await page.goto(url);
+    await page.getByLabel('HARMONIE', { exact: true }).check();
+    await expect(page.getByText('2026-12-09: 3 mm')).toBeVisible();
+    await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
+    const rows = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' }).locator('tbody tr');
+    await expect(rows.first().locator('td').nth(3)).toHaveText('17');
+    await expect(rows.nth(2).locator('td').last()).toContainText('0,3 mm');
+    await expect(page.getByText('35,2 cm', { exact: true })).toBeVisible();
+    await page.getByLabel('Edited', { exact: true }).check();
+    await expect(rows.first().locator('td').nth(3)).toHaveText('3,2');
+  });
+});
 
 test('mökkisää: tuntisade, aukko ja tuulilähteet näkyvät koko ketjussa', async ({ page }) => {
   await withCottageEnvironment(async ({ url, start }) => {

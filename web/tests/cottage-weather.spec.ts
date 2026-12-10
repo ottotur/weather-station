@@ -41,6 +41,65 @@ function api(source: typeof forecast) {
   };
 }
 
+test('vuorokausisade: nolla ja puuttuva kertymä eivät sekoitu', async ({ page }) => {
+  let daily: { date: string; amount: number }[] | undefined = [{ date: '2026-10-26', amount: 0 }];
+  const response = api(forecast);
+  response.edited = { ...forecast, points: [{ ...forecast.points[0], precipitation: 0.3 }, forecast.points[1]] };
+  response.harmonie = { ...forecast, points: [{ ...forecast.points[0], windSpeed: 9 }] };
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+    ...response, edited: { ...response.edited, dailyPrecipitation: daily }
+  } }));
+  await page.goto('/');
+  await expect(page.getByText('2026-10-26: 0 mm')).toBeVisible();
+  for (const empty of [[], undefined]) {
+    daily = empty;
+    await page.reload();
+    await page.getByLabel('HARMONIE', { exact: true }).check();
+    await expect(page.getByText('Täysien tulevien vuorokausien sadekertymiä ei ole saatavilla.')).toBeVisible();
+    await expect(page.getByText('2026-10-26: 0 mm')).toHaveCount(0);
+    const row = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' }).locator('tbody tr').first();
+    await expect(row.locator('td').nth(1)).toHaveText('5');
+    await expect(row.locator('td').nth(3)).toHaveText('9');
+    await expect(row.locator('td').last()).toContainText('0,3 mm');
+  }
+});
+
+test('vuorokausisade poistuu Suomen keskiyöllä ilman uutta vastausta', async ({ page }) => {
+  const initial = '2026-10-25T21:59:58Z';
+  await page.clock.install({ time: new Date(initial) });
+  let calls = 0;
+  await page.route('**/api/weather/cottage', route => {
+    calls++;
+    return route.fulfill({ json: { ...api(forecast), serverTime: initial, edited: { ...forecast, dailyPrecipitation: [{ date: '2026-10-26', amount: 2.875 }] } } });
+  });
+  await page.goto('/');
+  await expect(page.getByText('2026-10-26: 2,875 mm')).toBeVisible();
+  await page.clock.fastForward('00:02');
+  await expect(page.getByText('2026-10-26: 2,875 mm')).toHaveCount(0);
+  await expect(page.getByText('Täysien tulevien vuorokausien sadekertymiä ei ole saatavilla.')).toBeVisible();
+  expect(calls).toBe(1);
+});
+
+test('vuorokausisade säilyttää Editedin lähdetiedot hakuhäiriössä', async ({ page }) => {
+  const response = api(forecast);
+  let failed = false;
+  await page.clock.install({ time: new Date(forecast.serverTime) });
+  await page.route('**/api/weather/cottage', route => route.fulfill({ json: {
+    ...response,
+    edited: { ...forecast, fetchError: failed, dailyPrecipitation: [{ date: '2026-10-26', amount: 2.875 }] },
+    harmonie: { ...forecast, metadata: { ...forecast.metadata, analysisTime: '2026-10-24T05:00:00Z' } }
+  } }));
+  await page.goto('/');
+  await page.getByLabel('HARMONIE', { exact: true }).check();
+  await expect(page.getByText('2026-10-26: 2,875 mm')).toBeVisible();
+  failed = true;
+  await page.clock.fastForward('01:00');
+  await expect(page.getByText(/Edited-ennusteen haussa on häiriö/)).toBeVisible();
+  await expect(page.getByText('2026-10-26: 2,875 mm')).toBeVisible();
+  await expect(page.locator('p').filter({ hasText: /Edited: Tuore/ })).toContainText('Viiteaika: 25.10. klo 00.00 UTC+3');
+  await expect(page.locator('p').filter({ hasText: /HARMONIE: Vanhentunut/ })).toContainText('Viiteaika: 24.10. klo 08.00 UTC+3');
+});
+
 test('säätaulukko, suunta, kattavuus ja kesäaikasiirtymä mobiilissa', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 768 });
   await page.route('**/api/weather/cottage', route => route.fulfill({ json: api(forecast) }));
