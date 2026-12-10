@@ -77,6 +77,31 @@ kosketusemulaatio on erillinen automaattitesti eikä oikean laitteen testi.
 WSL:n localhost-välitys toimi testissä; ohjeistetut vaiheet eivät edellyttäneet
 palomuuri- tai verkkoasetusten muuttamista.
 
+## Proxmox-virtuaalikoneen toimintatarkistus
+
+Käyttäjän raportoima kokeilu 2026-12-11: Proxmox VE 9.3.1, Debian 13
+(Trixie), `linux/amd64`. Sääasema käynnistyi ja näkymä tuntui nopealta.
+Vasteaikaa ei mitattu.
+
+- **Haminan vedenkorkeus:** Ennuste latautui, mutta viimeisin havainto puuttui
+  aluksi. Rajapinta ilmoitti havainnolle `source_error`. VM:n UTC-kello oli
+  noin kaksi tuntia edellä, joten viimeisen tunnin havaintohaku kohdistui
+  tulevaisuuteen. Kehityskoneella sama oire toistui siirtämällä sovelluksen
+  testikelloa kaksi tuntia eteenpäin. VM:n ajan synkronointipalvelu ei saanut
+  vastausta käyttämältään NTP-palvelimelta. Käyttäjä vahvisti havainnon
+  näkyvän NTP-palvelimen vaihdon jälkeen.
+- **Ulapan aallokko:** Käyttäjä raportoi, että kuluvan tunnin ennuste puuttui.
+  Kehityskoneella sama tilanne toistui Lilla Krokön testipisteelle: FMI:n
+  WAM-haku onnistui, mutta lähdevastauksessa sekä aallonkorkeus että tulosuunta
+  puuttuivat klo 01.00 Suomen aikaa (2026-12-10 klo 23.00 UTC). Klo 02.00
+  ennusteessa oli 1,523 m ja 149°. Myös tuntia aiemmin alkava kysely palautti
+  saman aukon. Tarkistus osoittaa yksittäisen lähdeaineiston aukon; sen syy
+  ei selvinnyt. Alkuperäisiä live-vastauksia ei tallennettu.
+
+VM:n uudelleenkäynnistyksen jälkeistä automaattikäynnistystä ei ole vahvistettu.
+Kokeilu ei kata Raspberry Pi:n laiteajoa, oikeiden mobiililaitteiden
+selainhyväksyntää tai suorituskykymittauksia.
+
 ## Avoimet hyväksynnät
 
 - Raspberry Pi:n käyttöjärjestelmää ei ole asennettu eikä laitetta ole ajettu
