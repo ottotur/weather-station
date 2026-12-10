@@ -3,6 +3,7 @@ package offshore
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -11,6 +12,59 @@ type fakeSource struct {
 	f   *Forecast
 	err error
 	run func()
+}
+
+type scheduledSource struct {
+	calls   atomic.Int32
+	entered chan struct{}
+	release chan struct{}
+	f       *Forecast
+}
+
+func (s *scheduledSource) Forecast(context.Context, time.Time) (*Forecast, error) {
+	s.calls.Add(1)
+	s.entered <- struct{}{}
+	<-s.release
+	return s.f, nil
+}
+
+func TestScheduleSkipsOverlappingFetch(t *testing.T) {
+	now := time.Date(2026, 12, 10, 19, 5, 0, 0, time.UTC)
+	source := &scheduledSource{entered: make(chan struct{}, 10), release: make(chan struct{}, 10), f: &Forecast{Points: []Point{{Time: now.Truncate(time.Hour), Height: ptr(1.53)}}}}
+	s := NewService(source, &fakeStore{}, func() time.Time { return now })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ticks := make(chan time.Time)
+	go s.schedule(ctx, func() (<-chan time.Time, func()) { return ticks, func() {} })
+	<-source.entered
+	ticks <- now.Add(time.Hour)
+	// A second tick must be consumed while the first fetch is still blocked.
+	ticks <- now.Add(2 * time.Hour)
+	select {
+	case <-source.entered:
+		t.Fatal("overlapping fetch")
+	case <-time.After(25 * time.Millisecond):
+	}
+	source.release <- struct{}{}
+	deadline := time.After(time.Second)
+	for s.Snapshot().Attempt.Result != "success" {
+		select {
+		case <-deadline:
+			t.Fatal("first fetch did not finish")
+		default:
+			time.Sleep(time.Millisecond)
+		}
+	}
+	ticks <- now.Add(3 * time.Hour)
+	select {
+	case <-source.entered:
+	case <-time.After(time.Second):
+		t.Fatal("next free tick did not start")
+	}
+	source.release <- struct{}{}
+	if source.calls.Load() != 2 {
+		t.Fatalf("fetch count: %d", source.calls.Load())
+	}
 }
 
 func (s *fakeSource) Forecast(context.Context, time.Time) (*Forecast, error) {
@@ -74,6 +128,9 @@ func TestRefreshRetainsLastHeight(t *testing.T) {
 	s.Refresh(context.Background())
 	if *s.Snapshot().Forecast.Points[1].Height != 2.1 || *store.f.Points[1].Height != 2.1 {
 		t.Fatal("cache failure replaced last good forecast")
+	}
+	if restarted := NewService(source, store, nowFn).Snapshot(); *restarted.Forecast.Points[1].Height != 2.1 {
+		t.Fatal("cache failure changed forecast on restart")
 	}
 }
 

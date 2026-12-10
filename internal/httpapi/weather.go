@@ -15,6 +15,7 @@ type CottageWeatherAPI struct {
 	Harmonie  *weather.Service
 	Now       func() time.Time
 	Requested *weather.Location
+	Name      string
 }
 
 type weatherCoverage struct {
@@ -286,16 +287,21 @@ func (a CottageWeatherAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		harmonie = a.Harmonie.Snapshot()
 	}
 	response := struct {
-		SchemaVersion int                     `json:"schemaVersion"`
-		ServerTime    time.Time               `json:"serverTime"`
-		Requested     weather.Location        `json:"requested"`
-		Edited        editedWeatherResponse   `json:"edited"`
-		Harmonie      harmonieWeatherResponse `json:"harmonie"`
+		SchemaVersion int       `json:"schemaVersion"`
+		ServerTime    time.Time `json:"serverTime"`
+		Requested     struct {
+			weather.Location
+			Name string `json:"name,omitempty"`
+		} `json:"requested"`
+		Edited   editedWeatherResponse   `json:"edited"`
+		Harmonie harmonieWeatherResponse `json:"harmonie"`
 	}{
-		SchemaVersion: 2, ServerTime: now, Requested: requested,
+		SchemaVersion: 2, ServerTime: now,
 		Edited:   editedWeather(edited, now),
 		Harmonie: harmonieWeather(harmonie, now),
 	}
+	response.Requested.Location = requested
+	response.Requested.Name = a.Name
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(response)

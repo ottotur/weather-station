@@ -17,7 +17,7 @@
   type Forecast = {
     schemaVersion: number;
     serverTime: string;
-    requested: { latitude: number; longitude: number };
+    requested: { latitude: number; longitude: number; name?: string };
     edited: Source;
     harmonie: Source;
   };
@@ -184,7 +184,7 @@
 </script>
 
 <section aria-labelledby="cottage-weather-title">
-  <h2 id="cottage-weather-title">Testimökin sää- ja tuuliennuste</h2>
+  <h2 id="cottage-weather-title">{data?.requested?.name ?? 'Mökkisää'}</h2>
   <p>Testipiste{#if data?.requested}{' '}{data.requested.latitude.toFixed(6)}, {data.requested.longitude.toFixed(6)}{/if} · säämallin ennuste</p>
   {#if loading}<p role="status">Ladataan sääennustetta…</p>{/if}
   {#if disconnected}<p role="status">Sääennusteen yhteys paikalliseen palvelimeen katkesi. Viimeksi saadun tiedon tuoreutta ei voi varmistaa.</p>{/if}

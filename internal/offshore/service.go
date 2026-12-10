@@ -99,17 +99,34 @@ func (s *Service) Refresh(ctx context.Context) {
 }
 
 func (s *Service) Run(ctx context.Context) {
-	go func() {
+	go s.schedule(ctx, func() (<-chan time.Time, func()) {
 		ticker := time.NewTicker(time.Hour)
-		defer ticker.Stop()
-		go s.Refresh(ctx)
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				go s.Refresh(ctx)
-			}
+		return ticker.C, ticker.Stop
+	})
+}
+
+func (s *Service) schedule(ctx context.Context, ticker func() (<-chan time.Time, func())) {
+	ticks, stop := ticker()
+	defer stop()
+	active := make(chan struct{}, 1)
+	start := func() {
+		select {
+		case active <- struct{}{}:
+			go func() {
+				defer func() { <-active }()
+				s.Refresh(ctx)
+			}()
+		default:
+			// A scheduled fetch is still running; do not queue another.
 		}
-	}()
+	}
+	start()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks:
+			start()
+		}
+	}
 }

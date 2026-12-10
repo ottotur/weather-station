@@ -139,3 +139,16 @@ lyhennetty esimerkissä):
   }
 }
 ```
+
+## Ulapan aallokko
+
+`GET /api/weather/offshore` palauttaa `schemaVersion: 1`, `serverTime`,
+`requested` (nimi ja kuuteen desimaaliin pyöristetyt koordinaatit tai `null`),
+`status` (`unconfigured`, `missing`, `fresh`, `stale` tai `invalid`),
+`fetchError`, viimeisimmän `attempt`-tilan ja FMI/WAM-`source`-tiedot.
+`metadata` sisältää palautetun sijainnin sekä erilliset `analysisTime`,
+`resultTime` ja `fetchedAt` -ajat. `coverage.height` ja
+`coverage.direction` ilmoittavat suureiden viimeiset kelvolliset ajat.
+`points` sisältää UTC-tasatunnit ja kentät `height` (m) sekä `direction`
+(tulosuunta asteina pohjoisesta myötäpäivään). Puuttuvat arvot ovat `null`.
+Yli 12 tunnin ikäinen malliajo on vanhentunut; hakuhäiriö on erillinen tila.

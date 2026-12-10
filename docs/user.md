@@ -76,3 +76,23 @@ uudelleenkäynnistyksen jälkeen levyltä saattaa löytyä uusi.
 
 Lähde on Ilmatieteen laitoksen avoin data, HARMONIE (MEPS)
 -pistesääennuste, CC BY 4.0.
+
+## Ulapan aallokkoennuste
+
+Kun ulappapiste on asetettu, näkymä näyttää Ilmatieteen laitoksen
+WAM-mallin kuluvan tunnin merkitsevän aallonkorkeuden ja aallokon
+tulosuunnan sekä avattavan tuntitaulukon. Merkitsevä aallonkorkeus kuvaa
+aallokkoa kokonaisuutena, ei korkeinta yksittäistä aaltoa. Suunta kertoo,
+mistä aallokko tulee; esimerkiksi 180° tarkoittaa etelästä.
+
+Ajat ovat Suomen paikallisaikaa UTC-siirtymineen. Kummankin suureen
+viimeinen kelvollinen aika ilmoitetaan erikseen ja puuttuvat tunnit tai
+arvot merkitään puuttuviksi. Aineisto voi kattaa alle 48 tuntia.
+Yli 12 tunnin ikäinen malliajo on vanhentunut. WAM-hakuhäiriö näytetään
+erikseen ja viimeinen kelvollinen saman pisteen ennuste säilyy. Paikallisen
+yhteyden katkos ilmoitetaan erikseen; avoin sivu tarkistaa uudet tiedot
+minuutin välein ja välilehdelle palattaessa.
+
+Jos ulappapistettä ei ole asetettu, WAM-hakuja ei tehdä. Sijaintitiedoston
+esimerkki ja käynnistysasetus kuvataan [kehitysohjeessa](development.md).
+Lähde: Ilmatieteen laitos, avoin data, WAM, CC BY 4.0.

@@ -34,8 +34,9 @@ Valinnainen `WEATHER_LOCATIONS_FILE` osoittaa käynnistyksessä luettavaan
 JSON-tiedostoon; muoto ja testipisteet ovat tiedostossa
 [`locations.example.json`](../locations.example.json). Ilman mökkikohtaa
 käytetään oletuspistettä. Ulappakohdan nimi on pakollinen, mökin nimi
-valinnainen. Käynnissä oleva `add-offshore-wave-forecast`-muutos täydentää
-ulappapisteen ennustehaun ja nimien näyttämisen.
+valinnainen. Ilman ulappakohtaa ei tehdä WAM-hakuja. Muutokset tulevat
+voimaan palvelimen uudelleenkäynnistyksessä; virheellinen tiedosto estää
+käynnistyksen.
 Oletuksilla käynnistys aloittaa todelliset FMI-haut. Kello voidaan antaa
 laskenta- ja palvelukerrokselle erikseen testeissä. Koko ketjun testissä
 `WEATHER_TEST_NOW` lukitsee kellon RFC 3339 -aikaan; sitä ei tule käyttää

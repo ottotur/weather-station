@@ -67,6 +67,13 @@ func loadLocations(path string) (locations, error) {
 		}
 		location.Latitude = math.Round(location.Latitude*1e6) / 1e6
 		location.Longitude = math.Round(location.Longitude*1e6) / 1e6
+		// Normalize negative zero so equal rounded coordinates share one cache key.
+		if location.Latitude == 0 {
+			location.Latitude = 0
+		}
+		if location.Longitude == 0 {
+			location.Longitude = 0
+		}
 		named := namedLocation{Location: location, Name: name}
 		if key == "cottage" {
 			result.Cottage = named
