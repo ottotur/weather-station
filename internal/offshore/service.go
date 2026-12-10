@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"weather-station/internal/persistence"
+	"weather-station/internal/scheduler"
 	"weather-station/internal/weather"
 )
 
@@ -99,34 +100,5 @@ func (s *Service) Refresh(ctx context.Context) {
 }
 
 func (s *Service) Run(ctx context.Context) {
-	go s.schedule(ctx, func() (<-chan time.Time, func()) {
-		ticker := time.NewTicker(time.Hour)
-		return ticker.C, ticker.Stop
-	})
-}
-
-func (s *Service) schedule(ctx context.Context, ticker func() (<-chan time.Time, func())) {
-	ticks, stop := ticker()
-	defer stop()
-	active := make(chan struct{}, 1)
-	start := func() {
-		select {
-		case active <- struct{}{}:
-			go func() {
-				defer func() { <-active }()
-				s.Refresh(ctx)
-			}()
-		default:
-			// A scheduled fetch is still running; do not queue another.
-		}
-	}
-	start()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticks:
-			start()
-		}
-	}
+	go scheduler.Run(ctx, time.Hour, s.Refresh, scheduler.NewTicker)
 }

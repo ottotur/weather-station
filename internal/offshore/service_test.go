@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"weather-station/internal/scheduler"
 )
 
 type fakeSource struct {
@@ -35,7 +37,7 @@ func TestScheduleSkipsOverlappingFetch(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	ticks := make(chan time.Time)
-	go s.schedule(ctx, func() (<-chan time.Time, func()) { return ticks, func() {} })
+	go scheduler.Run(ctx, time.Hour, s.Refresh, func(time.Duration) (<-chan time.Time, func()) { return ticks, func() {} })
 	<-source.entered
 	ticks <- now.Add(time.Hour)
 	// A second tick must be consumed while the first fetch is still blocked.

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"weather-station/internal/persistence"
+	"weather-station/internal/scheduler"
 )
 
 type Source interface {
@@ -178,10 +179,7 @@ func (p Pair) Refresh(ctx context.Context) {
 }
 
 func (p Pair) Run(ctx context.Context) {
-	go schedule(ctx, time.Hour, p.Refresh, func(d time.Duration) (<-chan time.Time, func()) {
-		ticker := time.NewTicker(d)
-		return ticker.C, ticker.Stop
-	})
+	go scheduler.Run(ctx, time.Hour, p.Refresh, scheduler.NewTicker)
 }
 
 func hasFutureValues(f *Forecast, now time.Time) bool {
@@ -202,34 +200,5 @@ func hasFutureValues(f *Forecast, now time.Time) bool {
 }
 
 func (s *Service) Run(ctx context.Context) {
-	go schedule(ctx, time.Hour, s.Refresh, func(d time.Duration) (<-chan time.Time, func()) {
-		ticker := time.NewTicker(d)
-		return ticker.C, ticker.Stop
-	})
-}
-
-func schedule(ctx context.Context, interval time.Duration, refresh func(context.Context), newTicker func(time.Duration) (<-chan time.Time, func())) {
-	ticks, stop := newTicker(interval)
-	defer stop()
-	active := make(chan struct{}, 1)
-	start := func() {
-		select {
-		case active <- struct{}{}:
-			go func() {
-				defer func() { <-active }()
-				refresh(ctx)
-			}()
-		default:
-			// Skip ticks while a fetch is running instead of queuing a retry.
-		}
-	}
-	start()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticks:
-			start()
-		}
-	}
+	go scheduler.Run(ctx, time.Hour, s.Refresh, scheduler.NewTicker)
 }
