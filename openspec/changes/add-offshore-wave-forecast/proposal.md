@@ -11,13 +11,16 @@ aikana. Sama piste-ennuste antaa arvion myös kuluvan tunnin olosuhteista.
 - Lisätään asetetulle ulapan ennustepisteelle Ilmatieteen laitoksen WAM-ennuste
   merkitsevästä aallonkorkeudesta ja aallokon tulosuunnasta.
 - Määritetään mökin sijainti ja ulapan ennustepiste saman palvelimen
-  asetustiedoston erillisissä kohdissa. Kummallekin annetaan nimi ja
-  koordinaatit. Asetukset luetaan käynnistyksessä. Nykyinen mökin testipiste
+  asetustiedoston erillisissä kohdissa. Ulappapisteellä on nimi ja mökin
+  nimen voi antaa valinnaisesti. Asetukset luetaan käynnistyksessä ja
+  koordinaatit käsitellään kuuden desimaalin tarkkuudella. Nykyinen mökin testipiste
   (60.434318, 26.687825) ja Lilla Krokön testiulappapiste
   (60.414616, 26.697395) toimivat esimerkkisijainteina.
 - Näytetään kuluvan tunnin ennuste sekä avattava tuntitaulukko enintään
   48 tunniksi aineiston kattavuuden mukaan. Puuttuva tai vanhentunut tieto
-  merkitään näkyvästi.
+  merkitään näkyvästi. Avoin näkymä hakee uutta tietoa automaattisesti.
+- Säilytetään saman pisteen viimeinen kelvollinen aallokkoennuste, jos uusi
+  vastaus ei sisällä yhtään näytettävää aallonkorkeutta.
 - Välitetään tulosuunta asteina, jotta myöhemmässä ulkoasu-uudistuksessa
   voidaan piirtää aallokon etenemissuuntaa osoittava nuoli.
 - Ensimmäisen version ulkopuolelle jäävät poijuhavainnot ja muut
@@ -34,11 +37,14 @@ aikana. Sama piste-ennuste antaa arvion myös kuluvan tunnin olosuhteista.
 
 - `cottage-weather-forecast`: mökkiennuste käyttää yhteisen asetustiedoston
   mökkisijaintia haussa ja rajapinnassa. Eri sijainnin välimuistia ei käytetä.
+  Mökin asetettu nimi näkyy näkymässä, muutoin käytetään otsikkoa ”Mökkisää”.
 
 ## Impact
 
-Muutos toteuttaa [projektisuunnitelman sijaintiasetukset](../../../docs/PROJECT_BRIEF.md#41-sijainnit-ja-asetukset)
-mökin ja ulapan ennustepisteille. Se lisää aallokkoaineiston palvelimen
+Muutos toteuttaa [projektisuunnitelman sijaintiasetuksista](../../../docs/PROJECT_BRIEF.md#41-sijainnit-ja-asetukset)
+mökin ja ulapan ennustepisteiden asetukset. Haminan vedenkorkeusasema pysyy
+ennallaan; asemavalintoja ei siirretä asetustiedostoon tässä muutoksessa.
+Muutos lisää aallokkoaineiston palvelimen
 ennustehakuun ja paikalliseen rajapintaan sekä oman aallokko-osion nykyiseen
 näkymään.
 

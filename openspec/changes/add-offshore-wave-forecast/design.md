@@ -24,11 +24,20 @@ aallonkorkeudelle metrit ja suunnalle asteet.
 Valinnainen `WEATHER_LOCATIONS_FILE` osoittaa yhteen JSON-tiedostoon. Valitaan
 JSON, jotta erillistä jäsennysriippuvuutta ei tarvita; erilliset
 koordinaattiympäristömuuttujat hajauttaisivat pisteiden asetukset. Tiedostossa
-on valinnaiset `cottage`- ja `offshore`-kohteet, joissa on `name`, `latitude`
-ja `longitude`. Määritetyn kohteen nimi ei saa olla tyhjä, ja koordinaattien
-on oltava äärellisiä lukuja alueilla −90…90 ja −180…180. Puuttuva tai `null`
-koordinaatti ei ole kelvollinen nolla. Hylätään virheellinen rakenne ja
-tuntemattomat kentät, jotta kirjoitusvirhe ei vaihda sijaintia huomaamatta.
+on valinnaiset `cottage`- ja `offshore`-kohteet. Molemmat sisältävät `latitude`-
+ja `longitude`-kentät. Ei-tyhjä `name` on ulappapisteelle pakollinen ja
+mökille valinnainen. Koordinaattien on oltava äärellisiä lukuja alueilla
+−90…90 ja −180…180. Puuttuva tai `null` koordinaatti ei ole kelvollinen nolla.
+Hylätään virheellinen rakenne ja tuntemattomat kentät, jotta kirjoitusvirhe
+ei vaihda sijaintia huomaamatta.
+
+Tarkistuksen jälkeen pyöristetään koordinaatit kerran kuuteen desimaaliin
+nykyisen mökkisään kyselytarkkuuden mukaisesti ja käytetään samaa arvoa
+FMI-pyynnössä, paikallisessa rajapinnassa ja välimuistin pistetunnisteessa.
+Näin esimerkiksi `60.4343181` ja `60.4343182` ovat sama pyydetty
+leveysaste `60.434318`. Tätä tunnistetta ei verrata lähteen pyöristämiin
+koordinaatteihin välimuistin avaimena: lähdevastaukselle tehdään erillinen
+alle metrin etäisyystarkistus.
 
 Ilman polkua tai `cottage`-kohdetta käytetään nykyistä mökin oletuspistettä.
 Ilman `offshore`-kohdetta WAM-hakuja ei aloiteta. Erikseen annetun tiedoston
@@ -58,9 +67,11 @@ metatietohakuja.
 Lähteen käyttämä aikaleima on ennusteen voimassaoloaika. Puuttuva, ei-äärellinen
 tai kelpoisuusalueen ulkopuolinen yksittäinen arvo jää puuttuvaksi
 (aallonkorkeus ≥ 0 m, tulosuunta 0…360°; 360° on pohjoinen kuten 0°).
-Vastaus ilman yhtään kelvollista arvoa näytettävällä aikavälillä ilmoitetaan
-epäonnistuneeksi päivitykseksi. Tarkistetaan aikaväli uudelleen haun päätyttyä,
-jotta viivästynyt vastaus ei korvaa käyttökelpoista ennustetta menneillä riveillä.
+Julkaistavalla vastauksella on oltava vähintään yksi kelvollinen aallonkorkeus
+näytettävällä aikavälillä. Pelkkiä tulosuuntia sisältävä tai kokonaan
+päättynyt ennuste käsitellään hakuhäiriönä, eikä se korvaa aiempaa ennustetta.
+Tarkistetaan aikaväli uudelleen haun päätyttyä. Hyväksytyn ennusteen
+yksittäinen rivi voi silti sisältää tulosuunnan ilman korkeutta.
 
 ### Ennusteen ikä, hakutila ja välimuisti
 
@@ -74,9 +85,11 @@ viimeinen kelvollinen ennuste on yhä tuore.
 Tallennetaan WAMille oma pysyvä välimuisti ja julkaistaan päivitys vasta
 tarkistuksen ja onnistuneen tallennuksen jälkeen. Uudelleenkäynnistyksessä
 hyväksytään vain samalle pyydetylle pisteelle tallennettu WAM-ennuste; pisteen
-nimen muutos yksin ei mitätöi välimuistia. Nykyiset mökkisään välimuistit
-pysyvät yhteensopivina, jos koordinaatit eivät muutu. Tallennuksessa
-hyödynnetään nykyisiä atomisen korvauksen käytäntöjä.
+nimen muutos yksin ei mitätöi välimuistia. Nykyiset mökkisään välimuistit,
+mukaan lukien vanhan version HARMONIE-välimuisti, pysyvät yhteensopivina,
+jos koordinaatit eivät muutu. Kummankaan pisteen vaihtaminen ei mitätöi
+toisen pisteen välimuistia. Tallennuksessa hyödynnetään nykyisiä atomisen
+korvauksen käytäntöjä.
 
 ### Paikallinen rajapinta ja näkymä
 
@@ -87,6 +100,11 @@ Tuntiriveillä käytetään UTC-aikaleimaa, metrejä ja tulosuuntaa asteina;
 puuttuvat suureet ovat `null`. Kummallekin suureelle ilmoitetaan viimeinen
 kelvollinen aika tai sen puuttuminen.
 
+Mökkisään nykyiseen rajapintavastaukseen lisätään valinnainen
+`requested.name`, joka tulee käytössä olevasta asetuksesta eikä välimuistista.
+Näkymä näyttää nimen otsikossa. Kun vastaus ei sisällä nimeä, esimerkiksi
+vanhan rajapintaversion yhteydessä, otsikko on ”Mökkisää”.
+
 Näkymä näyttää kuluvan tunnin tasatunnin arvot ja avattavan tuntitaulukon
 Suomen ajassa. Ikkuna alkaa kuluvan tunnin alusta ja päättyy nykyhetkeen
 lisättyyn 48 tuntiin. UTC erottaa myös syksyn toistuvan paikallistunnin;
@@ -94,6 +112,10 @@ näkymä näyttää silloin UTC-siirtymän. Palvelinaikaan perustuva selainkello
 poistaa päättyneet tunnit myös yhteyskatkossa. Jos paikallinen rajapinta ei
 vastaa, näkyvä ennuste voi säilyä ikkunansa rajoissa, mutta yhteyshäiriö
 merkitään erikseen. Tulosuunta säilyy lukuna nuolen myöhempää piirtämistä varten.
+
+Selain hakee paikallisen aallokkovastauksen sivua avattaessa, 60 sekunnin
+välein ja välilehdelle palattaessa, kuten mökkisään näkymä. Uusi
+rajapintavastaus päivittää lähdeajat ja arvot ilman sivun uudelleenlatausta.
 
 ## Risks / Trade-offs
 

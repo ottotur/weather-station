@@ -9,9 +9,11 @@ miten merkitsevä aallonkorkeus ja aallokon tulosuunta muuttuvat ennustejaksolla
 
 ### Requirement: Mökin ja ulapan sijaintiasetukset
 Palvelimen SHALL tukea yhtä asetustiedostoa, jossa mökin sijainti ja ulapan
-ennustepiste määritetään erillisinä kohteina. Kummallekin SHALL voida antaa
-nimi, leveysaste ja pituusaste. Palvelimen SHALL lukea ja tarkistaa annetut
-asetukset käynnistyksessä.
+ennustepiste määritetään erillisinä kohteina. Määritetyllä kohteella SHALL
+olla leveysaste ja pituusaste; nimi on ulappapisteelle pakollinen ja mökille
+valinnainen. Palvelimen SHALL tarkistaa asetukset käynnistyksessä ja käyttää
+kummallekin pisteelle samoja kuuteen desimaaliin pyöristettyjä koordinaatteja
+haussa, rajapinnassa ja välimuistin pisteen tunnistamisessa.
 
 #### Scenario: Molemmat sijainnit annetaan samassa tiedostossa
 - **WHEN** asetustiedostossa on mökin nimi ja koordinaatit sekä ulapan ennustepisteen nimi ja siitä poikkeavat koordinaatit
@@ -20,6 +22,10 @@ asetukset käynnistyksessä.
 #### Scenario: Annetut koordinaatit ovat virheelliset
 - **WHEN** asetustiedostossa määritellyltä kohteelta puuttuu koordinaatti tai koordinaatti on sallitun vaihteluvälin ulkopuolella
 - **THEN** palvelin keskeyttää käynnistyksen ja ilmoittaa, minkä kohteen asetus on virheellinen.
+
+#### Scenario: Koordinaattien muutos huomioitua tarkkuutta pienempi
+- **WHEN** palvelin käynnistyy uudelleen ja pisteen koordinaatit pyöristyvät samoiksi kuin aiemmin kuuden desimaalin tarkkuudella
+- **THEN** FMI-pyynnön ja paikallisen rajapinnan koordinaatit pysyvät samoina sekä aiempi saman pisteen kelvollinen välimuisti on käytettävissä.
 
 #### Scenario: Ulappapistettä ei ole asetettu
 - **WHEN** palvelin käynnistyy ilman annettua asetustiedoston polkua tai käytetystä tiedostosta puuttuu ulappapiste
@@ -40,8 +46,8 @@ Näkymän SHALL nimetä piste ja lähde sekä esittää tiedot ennusteena.
 - **THEN** paikallinen rajapinta tarjoaa arvot metreinä ja asteina samalle ajalle, ja näkymä nimeää tiedot Lilla Krokön WAM-ennusteeksi.
 
 #### Scenario: Ulappapiste vaihtuu
-- **WHEN** palvelin käynnistyy uudelleen asetustiedostolla, jossa ulappapisteen koordinaatit ovat muuttuneet mutta mökin koordinaatit ovat ennallaan
-- **THEN** aallokkoennuste haetaan uusille koordinaateille eikä vanhan ulappapisteen välimuistia julkaista uudelle pisteelle. Mökin ennustepiste säilyy ennallaan.
+- **WHEN** palvelin käynnistyy uudelleen ja ulappapisteen koordinaatit ovat kuuden desimaalin tarkkuudella muuttuneet mutta mökin koordinaatit ovat ennallaan
+- **THEN** aallokkoennuste haetaan uusille koordinaateille eikä vanhan ulappapisteen välimuistia julkaista uudelle pisteelle. Mökin ennustepiste ja sen kelvollinen välimuisti säilyvät käytössä.
 
 #### Scenario: Lähde palauttaa väärän pisteen
 - **WHEN** WAM-vastauksen palautetun pisteen tai aikasarjan sijainnin etäisyys pyydetystä pisteestä on tasan yksi metri tai enemmän tai sijaintia ei voida vahvistaa
@@ -80,6 +86,19 @@ aineiston aukot. Näytettävien aikojen SHALL olla Suomen paikallisaikaa.
 #### Scenario: Kello etenee ilman uutta vastausta
 - **WHEN** näkymän palvelinaikaan perustuva kello siirtyy seuraavaan tuntiin mutta uusi vastaus viivästyy
 - **THEN** aiempaa tuntia ei enää esitetä kuluvana tuntina eikä tulevana ennusteena.
+
+### Requirement: Avoimen näkymän päivitys
+Näkymän SHALL tarkistaa paikallinen aallokkorajapinta avattaessa, noin
+minuutin välein ja sivulle palattaessa. Selain ei SHALL hakea WAM-ennustetta
+suoraan FMI:ltä.
+
+#### Scenario: Uusi malliajo avoimella sivulla
+- **WHEN** palvelin julkaisee uuden malliajon sivun ollessa avoinna
+- **THEN** sen uusi viiteaika ja ennustearvot näkyvät seuraavan määräaikaisen rajapintahaun jälkeen ilman sivun uudelleenlatausta.
+
+#### Scenario: Selaimen välilehdelle palataan
+- **WHEN** käyttäjä palaa aallokkonäkymän välilehdelle ennen seuraavaa määräaikaista rajapintahakua
+- **THEN** näkymä tarkistaa uuden aallokkoennusteen paikalliselta palvelimelta heti.
 
 ### Requirement: Tulosuunnan esitys ja valmius suuntanuoleen
 Paikallisen rajapinnan SHALL välittää kelvollinen aallokon tulosuunta lukuna
@@ -130,7 +149,11 @@ suureen viimeinen kelvollinen aika tai `null`.
 - **THEN** rajapinta ilmoittaa loppuajat erikseen ja palauttaa klo 23.00:n korkeusarvon ilman keksittyä suuntaa.
 
 ### Requirement: Aallokkoennusteen päivitys ja säilytys
-Palvelimen SHALL hakea WAM-ennuste asetetulle pisteelle käynnistyksessä ja sen jälkeen 60 minuutin välein. Hakujen SHALL olla riippumattomia selaimista ja muista ennusteista. Palvelimen SHALL säilyttää viimeinen tarkistettu ennuste samalle pisteelle myös uudelleenkäynnistyksen yli. Näkymän SHALL näyttää viimeisimmän valmistuneen hakuyrityksen häiriö erikseen ennusteen tuoreudesta.
+Palvelimen SHALL hakea WAM-ennuste asetetulle pisteelle käynnistyksessä ja sen jälkeen 60 minuutin välein. Hakujen SHALL olla riippumattomia selaimista ja muista ennusteista. Palvelimen SHALL säilyttää viimeinen tarkistettu ennuste samalle pisteelle myös uudelleenkäynnistyksen yli. Uusi aineisto SHALL julkaista vain, jos näytettävällä aikavälillä on ainakin yksi kelvollinen aallonkorkeus. Näkymän SHALL näyttää viimeisimmän valmistuneen hakuyrityksen häiriö erikseen ennusteen tuoreudesta.
+
+#### Scenario: Selaimet avaavat näkymän hakujen välissä
+- **WHEN** useita selaimia avaa näkymän käynnistyshaun päätyttyä ennen seuraavaa ajastusvuoroa
+- **THEN** selainpyynnöt eivät käynnistä WAM-hakuja ja seuraavalla vapaalla ajastusvuorolla käynnistyy yksi WAM-haku.
 
 #### Scenario: Useita selaimia ja hidas haku
 - **WHEN** useita selaimia avaa näkymän tai uusi ajastusvuoro alkaa edellisen WAM-haun ollessa kesken
@@ -139,6 +162,10 @@ Palvelimen SHALL hakea WAM-ennuste asetetulle pisteelle käynnistyksessä ja sen
 #### Scenario: Haku epäonnistuu ja palautuu
 - **WHEN** viimeisin WAM-hakuyritys epäonnistuu ja aiemmassa saman pisteen ennusteessa on edelleen näytettäviä arvoja
 - **THEN** näkymä näyttää arvot alkuperäisine aikoineen ja hakuhäiriön. Seuraava onnistunut päivitys poistaa häiriön.
+
+#### Scenario: Uudessa aineistossa on vain tulosuuntia
+- **WHEN** uusi WAM-vastaus sisältää näytettävälle aikavälille kelvollisia tulosuuntia mutta ei yhtään kelvollista aallonkorkeutta
+- **THEN** päivitys ilmoitetaan epäonnistuneeksi. Viimeisen kelvollisen ennusteen korkeudet ja suunnat säilyvät alkuperäisine aikoineen tai ennuste ilmoitetaan puuttuvaksi, jos käyttökelpoista aiempaa ennustetta ei ole.
 
 #### Scenario: Tallennusvirhe ja uudelleenkäynnistys
 - **WHEN** uuden kelvollisen WAM-vastauksen tallennus epäonnistuu ennen välimuistin korvausta ja palvelin käynnistyy uudelleen samalle pisteelle
