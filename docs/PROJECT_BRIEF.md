@@ -10,6 +10,8 @@ Tämä dokumentti kokoaa suunnitteluhaastattelun tulokset. Se on myöhemmän vaa
 
 Haastattelun yksittäiset päätökset on vahvistettu keskustelussa. Viimeiseen koottuun yhteenvetoon ei annettu erillistä kokonaisuuden hyväksyntää ennen tämän dokumentin laatimispyyntöä.
 
+Myöhemmät päätökset uudesta etusivujärjestyksestä, ulkoasun uudistuksesta osana MVP:tä ja Proxmox-koeajosta on kirjattu kohtiin 5, 11 ja 15.
+
 ## 2. Tavoite ja käyttöympäristö
 
 **Vahvistettu**
@@ -122,13 +124,15 @@ Esitysesimerkki: ”Nyt +35 cm → ennustettu huippu +68 cm huomenna klo 04 → 
 
 **Vahvistettu**
 
-Etusivun järjestys:
+Etusivun ulkoasu uudistetaan osana MVP:tä. Etusivun järjestys:
 
-1. Mökkisää.
-2. Ulapan olosuhteet.
-3. Vedenkorkeudet.
+1. **Mökkisää nyt.** Kuluvan tunnin lämpötila, tuntuu kuin -lämpötila, säätila, tuuli ja sade näkyvät heti. Ennustetunti merkitään esimerkiksi ”Ennuste klo 14”.
+2. **Mökkisään ennuste.** Tiivis yleiskuva tulevasta säästä. Tarkemmat tuntitiedot ja sadekertymät saa auki tarvittaessa.
+3. **Vedenkorkeus.** Valittujen asemien viimeisin mittaus ja mittausaika sekä ennustettu nousu ja lasku ajankohtineen. Asemakohtaisiin kaavioihin ja tuntitietoihin pääsee yhteenvedosta.
+4. **Ulapan olosuhteet.** Ulapan oman pisteen tuuliennuste ja saatavilla oleva aallokkoennuste. Merkitsevä aallonkorkeus näkyy yhteenvedossa, jos tieto on saatavilla.
+5. **Lähiaseman tuulihavainnot.** Nimetyn aseman viimeisin mitattu keskituuli, puuska ja suunta sekä mittausaika.
 
-Aluksi näytetään nopeasti silmäiltävä yhteenveto ja tulevan muutoksen olennaiset tiedot. Sen alta löytyvät tarkemmat ennusteet.
+Yhteenvedot ovat nopeasti silmäiltäviä, eikä olennaisten tietojen näkeminen edellytä kaavioiden tai tuntitaulukoiden avaamista. Havainnot ja ennusteet erotetaan otsikoilla ja aikamerkinnöillä.
 
 - Kaaviot havainnollistavat kehitystä; avattavat tuntitaulukot tarjoavat tarkat arvot.
 - Kaavion ajanhetken tiedot saa esiin koskettamalla, ilman hiiren osoitinta.
@@ -141,7 +145,7 @@ Kieli on suomi. Ajat esitetään Suomen paikallisajassa riippumatta käyttäjän
 
 MVP tukee ajantasaisia iPhonen/iPadin Safari-selaimia sekä Androidin Chromea ja Firefoxia. Erityistä vanhojen selainversioiden tukilupausta ei ole annettu.
 
-**Avoin:** visuaalinen ilme, kaaviokirjasto ja tarkat vuorovaikutusratkaisut.
+**Avoin:** tarkka visuaalinen ilme, kaaviokirjasto, vuorovaikutusratkaisut ja animaatioiden käyttö.
 
 ## 6. Alustavat teknologiavalinnat
 
@@ -268,6 +272,7 @@ HTTP ei salaa mökkisijaintia tai vastauksia eikä suojaa niitä verkkotasolla m
 
 **Vahvistetut tavoitteet, eivät vielä mitattuja suorituskykylupauksia**
 
+- Julkaistavan etusivun tilannekuva on nopeasti luettavissa oikealla puhelimella. Kaavioiden ja tuntitaulukoiden kosketuskäyttö sekä luettavuus tarkistetaan sovituilla mobiililaitteilla.
 - Yhteenveto tulee käyttökelpoiseksi kahdessa sekunnissa sovitulla testilaitteella mökin lähiverkossa, kun Pi:n välimuisti on valmis.
 - Kymmenen yhtäaikaista käyttäjää ei estä normaalia käyttöä.
 - Testataan yhden FMI-aineiston häiriö, internetkatko, Pi:n uudelleenkäynnistys ja virheellinen lähdeaineisto.
@@ -357,17 +362,23 @@ Tuloksena varmennetut lähtötiedot, ei vielä koko sovelluksen toteutus.
 
 Välitavoite ei vielä ole valmis MVP. Toteutusjärjestys ei muuta etusivun sovittua sisältöjärjestystä.
 
-### Vaihe 2: muu MVP
+### Vaihe 2: loput MVP-ominaisuudet ja etusivun uudistus
 
 - Muut vedenkorkeusasemat.
-- Mökkisää ja lähiaseman tuulihavainnot.
+- Mökkisään ennusteen viimeistely ja seitsemän päivän yleiskuva.
 - Ulapan tuuli ja aallokko.
-- Seitsemän päivän yleiskuva.
-- Yhteenvedot, kaaviot ja tuntitaulukot.
+- Lähiaseman tuulihavainnot.
+- Uusi etusivu kohdan 5 järjestyksessä: uudistettu ulkoasu, yhteenvedot, kaaviot ja tuntitaulukot.
 
-Kokonaisuus voidaan jakaa useampaan pieneen OpenSpec-muutokseen.
+Puuttuvat tietolähteet voidaan toteuttaa erillisinä OpenSpec-muutoksina. Nykyinen näkymä riittää niiden testaamiseen. Uuden etusivun ilmettä voi luonnostella OpenDesignilla erillisessä suunnitteluprojektissa synteettisellä esimerkkidatalla. Luonnostelu voi edetä tietolähteiden rinnalla. Valittu ilme toteutetaan nykyiseen käyttöliittymään, eikä OpenDesignia tarvita sovelluksen ajamiseen.
 
-### Vaihe 3: käyttöönoton viimeistely
+### Vaihe 3: Proxmox-koeajo
+
+Kun MVP:n ominaisuudet ja uusi etusivu ovat valmiit, sovellusta koekäytetään käyttäjän Proxmox-palvelimella oikealla FMI-datalla. Puhelimella tarkistetaan, löytyvätkö olennaiset tiedot nopeasti, toimivatko kaaviot ja tuntitaulukot kosketuksella ja näkyvätkö puuttuva tai vanhentunut tieto ja hakuhäiriöt ymmärrettävästi.
+
+### Vaihe 4: käyttöönoton viimeistely Pi:llä
+
+Proxmox-koeajo auttaa arvioimaan kokonaisuutta ennen mökkikäyttöönottoa. Raspberry Pi säilyy kohdelaitteena, ja sen hyväksyntä sekä mökin lähiverkon suorituskykymittaukset tehdään Pi:llä.
 
 - Oikean Pi:n ja mobiililaitteiden suorituskykytestit.
 - Katko-, virhe- ja uudelleenkäynnistystestit.
