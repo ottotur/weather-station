@@ -49,6 +49,19 @@ ennusteesta. Taulukkoa voi vierittää vaakasuunnassa myös näppäimistöllä.
 Ajat ovat Suomen paikallisaikaa ja näyttävät UTC-siirtymän: esimerkiksi
 kesäajan päättyessä kahden saman kellonajan siirtymät eroavat toisistaan.
 
+Editedin loppupäivän sade-ennuste näyttää aikavälin ja ennustetun
+sademäärän millimetreinä jäljellä oleville täysille tunneille Suomen
+keskiyöhön asti. Tasan tasatunnilla alkava tunti lasketaan mukaan. Jos
+kello on esimerkiksi 14.30, kertymä alkaa klo 15.00, vaikka tuntitaulukko
+näyttää edelleen koko klo 14–15 tunnin ennusteen.
+
+Jos yksikin tarvittava tuntiarvo puuttuu, määrää ei näytetä. `0 mm`
+tarkoittaa, että kaikille mukaan lasketuille tunneille on ennustettu
+nolla millimetriä. Jos täysiä tunteja ei enää ole jäljellä, näkymä kertoo
+sen erikseen. Yhteenveto päivittyy kellon mukana myös ilman uutta vastausta.
+Viiteaika, tuoreus ja hakuhäiriö ovat Editedin tietoja tuulivalinnasta
+riippumatta.
+
 Editedin ennustettu vuorokausisadekertymä näyttää Suomen kalenteripäivän ja
 sen koko päivän ennustetun sademäärän millimetreinä, ei toteutunutta sadetta.
 Vain kokonaan katetut tulevat päivät näytetään; keskiyöllä alkanut päivä

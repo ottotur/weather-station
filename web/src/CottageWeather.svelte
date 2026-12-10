@@ -54,11 +54,47 @@
   let loading = $state(true);
   let disconnected = $state(false);
   let currentTime = $state(0);
+  let elapsedTime = $state(0);
   let receivedAt = 0;
   let pending = false;
   let choice: WindChoice = $state('both');
   let visibleSources: SourceKey[] = $derived(choice === 'both' ? ['edited', 'harmonie'] : [choice]);
   let dailyRain = $derived.by(() => (data?.edited.dailyPrecipitation ?? []).filter(day => day.date > localDay.format(new Date(currentTime))));
+  let remainingRain = $derived.by(() => {
+    if (!data) return null;
+    const hour = 3_600_000;
+    const base = Date.parse(data.serverTime);
+    // Date.parse truncates sub-millisecond digits; preserve them independently
+    // so floating-point rounding of the Unix timestamp cannot erase them.
+    const fraction = data.serverTime.match(/\.(\d+)(?:Z|[+-]\d\d:\d\d)$/i)?.[1] ?? '';
+    const subMillisecond = fraction.length > 3 ? Number(`0.${fraction.slice(3)}`) : 0;
+    const hourBase = Math.floor(base / hour) * hour;
+    const withinHour = base - hourBase + elapsedTime;
+    const fullHours = Math.floor(withinHour / hour);
+    const remainder = withinHour - fullHours * hour;
+    const start = hourBase + (fullHours + (remainder > 0 || subMillisecond > 0 ? 1 : 0)) * hour;
+    const today = localDay.format(new Date(currentTime));
+    if (localDay.format(new Date(start)) !== today) return { kind: 'empty' as const };
+
+    let end = start;
+    while (localDay.format(new Date(end)) === today) end += hour;
+    const points = new Map<number, Point[]>();
+    for (const point of data.edited.points) {
+      const time = Date.parse(point.time);
+      const matches = points.get(time) ?? [];
+      matches.push(point);
+      points.set(time, matches);
+    }
+    let amount = 0;
+    for (let time = start + hour; time <= end; time += hour) {
+      const matches = points.get(time);
+      if (!matches || matches.length !== 1 || rainValue(matches[0]) === null) {
+        return { kind: 'missing' as const, start, end };
+      }
+      amount += matches[0].precipitation!;
+    }
+    return { kind: 'available' as const, start, end, amount };
+  });
   let rows = $derived.by(() => {
     if (!data) return [];
     const points = new Map<number, { time: string; edited?: Point; harmonie?: Point }>();
@@ -104,7 +140,10 @@
     return formatCoverage(new Date(Math.max(...times)).toISOString());
   };
   const updateTime = () => {
-    if (data) currentTime = Date.parse(data.serverTime) + Math.max(0, performance.now() - receivedAt);
+    if (data) {
+      elapsedTime = Math.max(0, performance.now() - receivedAt);
+      currentTime = Date.parse(data.serverTime) + elapsedTime;
+    }
   };
   async function refresh() {
     if (pending) return;
@@ -165,6 +204,13 @@
       {#if fetchError(source)}<p>{names[sourceKey]}-ennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
       {#if source.attempt.errorCode === 'cache_durability_uncertain'}<p>{names[sourceKey]}: tallennuksen pysyvyys on epävarma.</p>{/if}
     {/each}
+    <h3>Editedin sade-ennuste päivän jäljellä oleville täysille tunneille</h3>
+    {#if remainingRain?.kind === 'empty'}
+      <p>Päivässä ei ole jäljellä täysiä tunteja.</p>
+    {:else if remainingRain}
+      <p>{formatTime(new Date(remainingRain.start).toISOString())} – {formatTime(new Date(remainingRain.end).toISOString())}:
+        {#if remainingRain.kind === 'available'}{remainingRain.amount.toLocaleString('fi-FI', { maximumSignificantDigits: 15 })} mm{:else}Ennustettua sadekertymää ei ole saatavilla.{/if}</p>
+    {/if}
     <h3>Editedin ennustettu vuorokausisadekertymä</h3>
     {#if dailyRain.length}
       <ul>
