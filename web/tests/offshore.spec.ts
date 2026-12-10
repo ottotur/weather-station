@@ -30,6 +30,21 @@ test('aallokon nykyhetki, osittaiset arvot ja toistuva paikallistunti', async ({
   await expect(rows.nth(2)).toContainText('Puuttuu');
 });
 
+test('klo 21.05 Suomen aikaa näyttää klo 21 ennusteen', async ({ page }) => {
+  await page.route('**/api/weather/offshore', route => route.fulfill({ json: {
+    ...initial,
+    serverTime: '2026-12-10T19:05:00Z',
+    metadata: { ...initial.metadata, analysisTime: '2026-12-10T12:00:00Z' },
+    points: [
+      { time: '2026-12-10T19:00:00Z', height: 1.53, direction: 180 },
+      { time: '2026-12-10T20:00:00Z', height: 0.9, direction: 0 }
+    ]
+  } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Ulapan aallokkoennuste' });
+  await expect(section.getByText('10.12. klo 21.00 UTC+2: 1,53 m · 180° etelästä')).toBeVisible();
+});
+
 test('avoin sivu päivittyy ja erottaa WAM-häiriön yhteyskatkosta', async ({ page }) => {
   await page.clock.install({ time: new Date(initial.serverTime) });
   let mode: 'ok' | 'failed' | 'recovered' | 'offline' = 'ok';
@@ -138,4 +153,24 @@ test('palvelinkello vaihtaa tunnin ja vanhentaa malliajon yhteyskatkossa', async
   await page.clock.fastForward('00:03');
   await expect(section.getByText(/Vanhentunut · Mallin viiteaika/)).toBeVisible();
   await expect(section.getByText(/0 m · 0° pohjoisesta/)).toBeVisible();
+});
+
+test('päättynyttä tai virheellistä malliajoa ei merkitä tuoreeksi', async ({ page }) => {
+  const serverTime = '2026-10-25T00:59:58Z';
+  await page.clock.install({ time: new Date(serverTime) });
+  let invalid = false;
+  await page.route('**/api/weather/offshore', route => route.fulfill({ json: {
+    ...initial, serverTime, status: invalid ? 'invalid' : 'fresh',
+    points: [initial.points[0]],
+    metadata: invalid ? { ...initial.metadata, analysisTime: '2026-10-25T02:00:00Z' } : initial.metadata
+  } }));
+  await page.goto('/');
+  const section = page.getByRole('region', { name: 'Ulapan aallokkoennuste' });
+  await expect(section.getByText(/Tuore · Mallin viiteaika/)).toBeVisible();
+  await page.clock.fastForward('00:03');
+  await expect(section.getByText(/Puuttuu · Mallin viiteaika/)).toBeVisible();
+  await expect(section.getByText(/Tuore · Mallin viiteaika/)).toHaveCount(0);
+  invalid = true;
+  await page.reload();
+  await expect(section.getByText(/Virheellinen malliaika · Mallin viiteaika/)).toBeVisible();
 });

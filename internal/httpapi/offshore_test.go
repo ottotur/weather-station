@@ -37,7 +37,7 @@ func TestOffshoreAPI(t *testing.T) {
 	loc := weather.Location{Latitude: 60.414616, Longitude: 26.697395}
 	h, direction := 1.53, 159.0
 	f := &offshore.Forecast{Requested: loc, Returned: loc, AnalysisTime: now.Add(-12 * time.Hour), ResultTime: now.Add(-time.Hour), FetchedAt: now,
-		Points: []offshore.Point{{Time: now.Truncate(time.Hour).Add(-time.Hour), Height: &h}, {Time: now.Truncate(time.Hour), Height: &h, Direction: &direction}, {Time: now.Truncate(time.Hour).Add(2 * time.Hour), Height: &h}}}
+		Points: []offshore.Point{{Time: now.Truncate(time.Hour).Add(-time.Hour), Height: &h}, {Time: now.Truncate(time.Hour), Height: &h, Direction: &direction}, {Time: now.Truncate(time.Hour).Add(time.Hour), Direction: &direction}, {Time: now.Truncate(time.Hour).Add(2 * time.Hour), Height: &h}}}
 	s := offshore.NewService(offshoreTestSource{f}, offshoreTestStore{}, func() time.Time { return now })
 	s.Refresh(context.Background())
 	a := OffshoreAPI{Service: s, Requested: &OffshoreLocation{Location: loc, Name: "Lilla Krokö"}, Now: func() time.Time { return now }}
@@ -65,12 +65,12 @@ func TestOffshoreAPI(t *testing.T) {
 		t.Fatalf("source times: %+v", metadata)
 	}
 	points := result["points"].([]any)
-	first, gap, last := points[0].(map[string]any), points[1].(map[string]any), points[2].(map[string]any)
-	if first["time"] != "2026-12-10T21:00:00Z" || first["height"] != 1.53 || first["direction"] != 159.0 || gap["height"] != nil || last["direction"] != nil {
+	first, partial, last := points[0].(map[string]any), points[1].(map[string]any), points[2].(map[string]any)
+	if first["time"] != "2026-12-10T21:00:00Z" || first["height"] != 1.53 || first["direction"] != 159.0 || partial["height"] != nil || partial["direction"] != 159.0 || last["direction"] != nil {
 		t.Fatalf("points: %+v", points)
 	}
 	coverage := result["coverage"].(map[string]any)
-	if coverage["height"] != "2026-12-10T23:00:00Z" || coverage["direction"] != "2026-12-10T21:00:00Z" {
+	if coverage["height"] != "2026-12-10T23:00:00Z" || coverage["direction"] != "2026-12-10T22:00:00Z" {
 		t.Fatalf("coverage: %+v", coverage)
 	}
 	now = now.Add(time.Second)
@@ -128,6 +128,28 @@ func TestOffshorePartialCoverage(t *testing.T) {
 	result.Coverage.Height, result.Coverage.Direction = nil, nil
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || result.Coverage.Height != nil || result.Coverage.Direction != nil || len(result.Points) != 0 {
 		t.Fatalf("direction-only cold start: %+v %v", result, err)
+	}
+}
+
+func TestOffshoreAPIInsertsMissingHour(t *testing.T) {
+	now := time.Date(2026, 12, 10, 21, 5, 0, 0, time.UTC)
+	loc := weather.Location{Latitude: 60.414616, Longitude: 26.697395}
+	height := 1.53
+	f := &offshore.Forecast{Requested: loc, Returned: loc, AnalysisTime: now.Add(-time.Hour), ResultTime: now, FetchedAt: now,
+		Points: []offshore.Point{{Time: now.Truncate(time.Hour), Height: &height}, {Time: now.Truncate(time.Hour).Add(2 * time.Hour), Height: &height}}}
+	s := offshore.NewService(offshoreTestSource{f}, offshoreTestStore{}, func() time.Time { return now })
+	s.Refresh(context.Background())
+	a := OffshoreAPI{Service: s, Requested: &OffshoreLocation{Location: loc, Name: "Lilla Krokö"}, Now: func() time.Time { return now }}
+	w := httptest.NewRecorder()
+	a.ServeHTTP(w, httptest.NewRequest("GET", "/api/weather/offshore", nil))
+	var result struct {
+		Points []offshore.Point `json:"points"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Points) != 3 || !result.Points[1].Time.Equal(now.Truncate(time.Hour).Add(time.Hour)) || result.Points[1].Height != nil || result.Points[1].Direction != nil {
+		t.Fatalf("missing hour not represented: %+v", result.Points)
 	}
 }
 

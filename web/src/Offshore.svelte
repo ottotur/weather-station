@@ -67,9 +67,11 @@
   let current = $derived(rows.find(p => Date.parse(p.time) === Math.floor(currentTime / hour) * hour));
   let heightEnd = $derived(rows.filter(p => p.height != null).at(-1)?.time);
   let directionEnd = $derived(rows.filter(p => p.direction != null).at(-1)?.time);
-  let stale = $derived.by(() => {
-    if (!data?.metadata) return false;
-    return currentTime - Date.parse(data.metadata.analysisTime) > 12 * hour;
+  let forecastStatus = $derived.by(() => {
+    if (!data || !heightEnd || data.status === 'missing') return 'Puuttuu';
+    if (data.status === 'invalid' || !data.metadata || Date.parse(data.metadata.analysisTime) > currentTime) return 'Virheellinen malliaika';
+    if (data.status === 'stale' || currentTime - Date.parse(data.metadata.analysisTime) > 12 * hour) return 'Vanhentunut';
+    return 'Tuore';
   });
 </script>
 
@@ -83,7 +85,7 @@
     {:else}
       <p>{data.requested.name} · Ilmatieteen laitoksen WAM-ennuste</p>
       {#if data.metadata}
-        <p>{stale ? 'Vanhentunut' : 'Tuore'} · Mallin viiteaika {formatTime(data.metadata.analysisTime)} · Tulosaika {formatTime(data.metadata.resultTime)} · Haettu {formatTime(data.metadata.fetchedAt)}</p>
+        <p>{forecastStatus} · Mallin viiteaika {formatTime(data.metadata.analysisTime)} · Tulosaika {formatTime(data.metadata.resultTime)} · Haettu {formatTime(data.metadata.fetchedAt)}</p>
       {/if}
       {#if data.fetchError}<p>WAM-ennusteen haussa on häiriö; viimeinen kelvollinen ennuste säilytetään.</p>{/if}
       {#if !heightEnd}<p>Voimassa olevaa aallokkoennustetta ei ole saatavilla.</p>{/if}

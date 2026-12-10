@@ -234,6 +234,7 @@ test('asetuksista aallokkoon: paikallinen WFS, eri pisteet ja väärä vastaus',
       offshore: { name: 'Lilla Krokö', latitude: 60.414616, longitude: 26.697395 }
     };
     modes.updated = true;
+    const configuredRequestsStart = requests.length;
     await start('wave', 'success', 'success', '2026-12-07T23:43:00Z', config);
     await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('success');
     await page.goto(url);
@@ -241,8 +242,11 @@ test('asetuksista aallokkoon: paikallinen WFS, eri pisteet ja väärä vastaus',
     const wave = page.getByRole('region', { name: 'Ulapan aallokkoennuste' });
     await expect(wave.getByText(/Lilla Krokö · Ilmatieteen laitoksen WAM/)).toBeVisible();
     await expect(wave.locator('p').filter({ hasText: /1,501 m/ })).toBeVisible();
+    const weatherRow = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' }).locator('tbody tr').first();
+    await expect(weatherRow.locator('td').nth(1)).toHaveText('1,68');
+    await expect(weatherRow.locator('td').nth(6)).toHaveText('17');
     for (const [source, point] of [['wam', '60.414616,26.697395'], ['edited', '60.434318,26.687825'], ['harmonie', '60.434318,26.687825']]) {
-      const request = requests.map(r => new URL(r, 'http://localhost').searchParams).find(q => q.get('storedquery_id')?.includes(source));
+      const request = requests.slice(configuredRequestsStart).map(r => new URL(r, 'http://localhost').searchParams).find(q => q.get('storedquery_id')?.includes(source));
       expect(request?.get('latlon')).toBe(point);
     }
     await stop();
@@ -267,6 +271,8 @@ test('pisteen pyöristys ja välimuistien eristys uudelleenkäynnistyksissä', a
     await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('success');
     const previousWave = await (await fetch(`${url}/api/weather/offshore`)).json();
     const previousCottage = await (await fetch(`${url}/api/weather/cottage`)).json();
+    expect(previousCottage.edited.points.length).toBeGreaterThan(0);
+    expect(previousCottage.harmonie.points.length).toBeGreaterThan(0);
     await stop();
     modes.editedBroken = true;
     modes.harmonieBroken = true;
@@ -282,6 +288,8 @@ test('pisteen pyöristys ja välimuistien eristys uudelleenkäynnistyksissä', a
     expect(sameCottage.requested.latitude).toBe(60.434318);
     expect(sameCottage.edited.metadata).toEqual(previousCottage.edited.metadata);
     expect(sameCottage.harmonie.metadata).toEqual(previousCottage.harmonie.metadata);
+    expect(sameCottage.edited.points).toEqual(previousCottage.edited.points);
+    expect(sameCottage.harmonie.points).toEqual(previousCottage.harmonie.points);
     await stop();
     await start('rounded', 'error', 'error', '2026-12-07T23:43:00Z', config(60.4343189, 60.4146162));
     await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('error');
@@ -300,9 +308,14 @@ test('pisteen pyöristys ja välimuistien eristys uudelleenkäynnistyksissä', a
     expect(changedWave.metadata).toBeNull();
     expect(keptCottage.edited.metadata).toEqual(previousCottage.edited.metadata);
     expect(keptCottage.harmonie.metadata).toEqual(previousCottage.harmonie.metadata);
-    const latlons = requests.map(r => new URL(r, 'http://localhost').searchParams.get('latlon'));
-    expect(latlons).toContain('60.434319,26.687825');
-    expect(latlons).toContain('60.414617,26.697395');
+    const queries = requests.map(r => new URL(r, 'http://localhost').searchParams);
+    for (const source of ['edited', 'harmonie']) {
+      expect(queries.some(q => q.get('storedquery_id')?.includes(source) && q.get('latlon') === '60.434318,26.687825')).toBe(true);
+      expect(queries.some(q => q.get('storedquery_id')?.includes(source) && q.get('latlon') === '60.434319,26.687825')).toBe(true);
+    }
+    for (const latitude of ['60.414616', '60.414617']) {
+      expect(queries.some(q => q.get('storedquery_id')?.includes('wam') && q.get('latlon') === `${latitude},26.697395`)).toBe(true);
+    }
     await stop();
   });
 });

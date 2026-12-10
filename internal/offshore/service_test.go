@@ -136,11 +136,13 @@ func TestRefreshRetainsLastHeight(t *testing.T) {
 
 func TestFetchExpiresBeforeCompletion(t *testing.T) {
 	now := time.Date(2026, 12, 10, 19, 59, 0, 0, time.UTC)
+	previous := &Forecast{Points: []Point{{Time: now.Truncate(time.Hour), Height: ptr(1.53), Direction: ptr(159)}}}
 	source := &fakeSource{f: &Forecast{Points: []Point{{Time: now.Truncate(time.Hour), Height: ptr(1)}}}}
 	source.run = func() { now = now.Add(2 * time.Minute) }
-	s := NewService(source, &fakeStore{}, func() time.Time { return now })
+	s := NewService(source, &fakeStore{f: previous}, func() time.Time { return now })
 	s.Refresh(context.Background())
-	if s.Snapshot().Forecast != nil || s.Snapshot().Attempt.Result != "error" {
-		t.Fatal("expired forecast accepted")
+	snapshot := s.Snapshot()
+	if snapshot.Attempt.Result != "error" || snapshot.Forecast == nil || *snapshot.Forecast.Points[0].Height != 1.53 || *snapshot.Forecast.Points[0].Direction != 159 {
+		t.Fatal("expired fetch replaced previous forecast")
 	}
 }

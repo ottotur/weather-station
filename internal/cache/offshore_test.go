@@ -34,16 +34,19 @@ func TestOffshoreCachePointAndAtomicFailure(t *testing.T) {
 	s.Store.beforeRename = func(string) error { return errors.New("injected failure") }
 	newHeight := 2.1
 	next := *f
+	next.AnalysisTime = at.Add(-30 * time.Minute)
+	next.ResultTime = at
+	next.FetchedAt = at.Add(time.Minute)
 	next.Points = append([]offshore.Point(nil), f.Points...)
 	next.Points[0].Height = &newHeight
 	source := &waveSource{forecast: &next}
 	service := offshore.NewService(source, s, func() time.Time { return at })
 	service.Refresh(context.Background())
-	if snapshot := service.Snapshot(); snapshot.Attempt.Result != "error" || *snapshot.Forecast.Points[0].Height != 1.53 || *snapshot.Forecast.Points[0].Direction != 159 || snapshot.Forecast.AnalysisTime != f.AnalysisTime {
+	if snapshot := service.Snapshot(); snapshot.Attempt.Result != "error" || *snapshot.Forecast.Points[0].Height != 1.53 || *snapshot.Forecast.Points[0].Direction != 159 || snapshot.Forecast.AnalysisTime != f.AnalysisTime || snapshot.Forecast.ResultTime != f.ResultTime || snapshot.Forecast.FetchedAt != f.FetchedAt {
 		t.Fatalf("memory replaced on failed save: %+v", snapshot)
 	}
 	got, err := s.LoadOffshore()
-	if err != nil || *got.Points[0].Height != 1.53 || *got.Points[0].Direction != 159 || got.AnalysisTime != f.AnalysisTime {
+	if err != nil || *got.Points[0].Height != 1.53 || *got.Points[0].Direction != 159 || got.AnalysisTime != f.AnalysisTime || got.ResultTime != f.ResultTime || got.FetchedAt != f.FetchedAt {
 		t.Fatalf("previous cache not retained: %+v %v", got, err)
 	}
 }

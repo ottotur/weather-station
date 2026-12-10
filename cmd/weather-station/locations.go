@@ -43,6 +43,15 @@ func loadLocations(path string) (locations, error) {
 		if key != "cottage" && key != "offshore" {
 			return result, fmt.Errorf("WEATHER_LOCATIONS_FILE: unknown field %q", key)
 		}
+		var locationFields map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &locationFields); err != nil || locationFields == nil {
+			return result, fmt.Errorf("WEATHER_LOCATIONS_FILE: invalid %s fields", key)
+		}
+		for field := range locationFields {
+			if field != "name" && field != "latitude" && field != "longitude" {
+				return result, fmt.Errorf("WEATHER_LOCATIONS_FILE: unknown %s field %q", key, field)
+			}
+		}
 		var values struct {
 			Name      json.RawMessage `json:"name"`
 			Latitude  *float64        `json:"latitude"`

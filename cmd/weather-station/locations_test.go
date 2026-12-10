@@ -55,6 +55,8 @@ func TestLoadLocations(t *testing.T) {
 		`{"cottage":{"name":"","latitude":0,"longitude":0}}`,
 		`{"cottage":{"name":null,"latitude":0,"longitude":0}}`,
 		`{"cottage":{"latitude":0,"longitude":0,"unknown":1}}`,
+		`{"cottage":{"Latitude":0,"longitude":0}}`,
+		`{"offshore":{"Name":"X","latitude":0,"longitude":0}}`,
 		`{"offshore":{"latitude":0,"longitude":0}}`,
 	} {
 		test(invalid, false)
