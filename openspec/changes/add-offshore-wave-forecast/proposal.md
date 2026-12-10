@@ -8,8 +8,13 @@ aikana. Sama piste-ennuste antaa arvion myös kuluvan tunnin olosuhteista.
 
 ## What Changes
 
-- Lisätään Lilla Krokön testiulappapisteelle (60.414616, 26.697395) Ilmatieteen
-  laitoksen WAM-ennuste merkitsevästä aallonkorkeudesta ja aallokon tulosuunnasta.
+- Lisätään asetetulle ulapan ennustepisteelle Ilmatieteen laitoksen WAM-ennuste
+  merkitsevästä aallonkorkeudesta ja aallokon tulosuunnasta.
+- Määritetään mökin sijainti ja ulapan ennustepiste saman palvelimen
+  asetustiedoston erillisissä kohdissa. Kummallekin annetaan nimi ja
+  koordinaatit. Asetukset luetaan käynnistyksessä. Nykyinen mökin testipiste
+  (60.434318, 26.687825) ja Lilla Krokön testiulappapiste
+  (60.414616, 26.697395) toimivat esimerkkisijainteina.
 - Näytetään kuluvan tunnin ennuste sekä avattava tuntitaulukko enintään
   48 tunniksi aineiston kattavuuden mukaan. Puuttuva tai vanhentunut tieto
   merkitään näkyvästi.
@@ -22,17 +27,20 @@ aikana. Sama piste-ennuste antaa arvion myös kuluvan tunnin olosuhteista.
 
 ### New Capabilities
 
-- `offshore-wave-forecast`: testiulappapisteen aallokkoyhteenveto ja
+- `offshore-wave-forecast`: asetetun ulappapisteen aallokkoyhteenveto ja
   tuntiennuste.
 
 ### Modified Capabilities
 
-Ei muutoksia olemassa oleviin vaatimuksiin.
+- `cottage-weather-forecast`: mökkiennuste käyttää yhteisen asetustiedoston
+  mökkisijaintia haussa ja rajapinnassa. Eri sijainnin välimuistia ei käytetä.
 
 ## Impact
 
-Muutos lisää aallokkoaineiston palvelimen ennustehakuun ja paikalliseen
-rajapintaan sekä oman aallokko-osion nykyiseen näkymään.
+Muutos toteuttaa [projektisuunnitelman sijaintiasetukset](../../../docs/PROJECT_BRIEF.md#41-sijainnit-ja-asetukset)
+mökin ja ulapan ennustepisteille. Se lisää aallokkoaineiston palvelimen
+ennustehakuun ja paikalliseen rajapintaan sekä oman aallokko-osion nykyiseen
+näkymään.
 
 [FMI:n WAM-aineistokuvaus](https://www.ilmatieteenlaitos.fi/avoin-data-aaltoennustedata-wam)
 ja [kenttämetatieto](https://opendata.fmi.fi/meta?observableProperty=forecast&param=SigWaveHeight,WaveDirection&language=eng)

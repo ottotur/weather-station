@@ -2,20 +2,38 @@
 
 ## Purpose
 
-Tarjota testiulappapisteelle arvio kuluvan tunnin aallokosta ja näyttää,
+Tarjota valitulle ulapan ennustepisteelle arvio kuluvan tunnin aallokosta ja näyttää,
 miten merkitsevä aallonkorkeus ja aallokon tulosuunta muuttuvat ennustejaksolla.
 
 ## ADDED Requirements
 
-### Requirement: Testiulappapisteen aallokkoennuste
-Järjestelmän SHALL tarjota Lilla Krokön testiulappapisteelle
-(60.414616, 26.697395; leveysaste, pituusaste) Ilmatieteen laitoksen
-WAM-piste-ennusteen merkitsevä aallonkorkeus metreinä ja aallokon tulosuunta.
+### Requirement: Mökin ja ulapan sijaintiasetukset
+Palvelimen SHALL tukea yhtä asetustiedostoa, jossa mökin sijainti ja ulapan
+ennustepiste määritetään erillisinä kohteina. Kummallekin SHALL voida antaa
+nimi, leveysaste ja pituusaste. Palvelimen SHALL lukea ja tarkistaa annetut
+asetukset käynnistyksessä.
+
+#### Scenario: Molemmat sijainnit annetaan samassa tiedostossa
+- **WHEN** asetustiedostossa on mökin nimi ja koordinaatit sekä ulapan ennustepisteen nimi ja siitä poikkeavat koordinaatit
+- **THEN** mökkisään haku käyttää mökin koordinaatteja ja aallokkoennusteen haku ulappapisteen koordinaatteja. Aallokkonäkymä näyttää ulappapisteelle annetun nimen.
+
+#### Scenario: Annetut koordinaatit ovat virheelliset
+- **WHEN** asetustiedostossa määritellyltä kohteelta puuttuu koordinaatti tai koordinaatti on sallitun vaihteluvälin ulkopuolella
+- **THEN** palvelin ilmoittaa käynnistyksessä, minkä kohteen asetus on virheellinen, eikä hae ennustetta sille oletuskoordinaateilla.
+
+### Requirement: Ulappapisteen aallokkoennuste
+Järjestelmän SHALL tarjota asetetulle ulapan ennustepisteelle Ilmatieteen
+laitoksen WAM-piste-ennusteen merkitsevä aallonkorkeus metreinä ja aallokon
+tulosuunta.
 Näkymän SHALL nimetä piste ja lähde sekä esittää tiedot ennusteena.
 
 #### Scenario: Testiulappapisteen lähdetiedot
-- **WHEN** WAM palauttaa pisteelle `SigWaveHeight`-arvon 1.53 ja `WaveDirection`-arvon 159 samalle ennusteajalle
+- **WHEN** asetettu ulapan ennustepiste on Lilla Krokö (60.414616, 26.697395) ja WAM palauttaa sille `SigWaveHeight`-arvon 1.53 ja `WaveDirection`-arvon 159 samalle ennusteajalle
 - **THEN** paikallinen rajapinta tarjoaa arvot metreinä ja asteina samalle ajalle, ja näkymä nimeää tiedot Lilla Krokön WAM-ennusteeksi.
+
+#### Scenario: Ulappapiste vaihtuu
+- **WHEN** palvelin käynnistyy uudelleen asetustiedostolla, jossa ulappapisteen koordinaatit ovat muuttuneet mutta mökin koordinaatit ovat ennallaan
+- **THEN** aallokkoennuste haetaan uusille koordinaateille eikä vanhan ulappapisteen välimuistia julkaista uudelle pisteelle. Mökin ennustepiste säilyy ennallaan.
 
 #### Scenario: Merkitsevän aallonkorkeuden selite
 - **WHEN** käyttäjä lukee aallokkoyhteenvedon
