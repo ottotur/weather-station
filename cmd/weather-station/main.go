@@ -39,7 +39,7 @@ func main() {
 	}
 	service := waterlevel.NewService(fmi.NewClient(c.sourceURL), cache.Store{Dir: c.cacheDir}, c.now)
 	service.Run(context.Background())
-	location := weather.DefaultCottageLocation()
+	location := c.locations.Cottage.Location
 	weatherClient := fmi.NewClient(c.sourceURL)
 	weatherClient.CottageLocation = location
 	weatherStore := cache.Store{Dir: c.cacheDir, CottageLocation: &location}
