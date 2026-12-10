@@ -44,6 +44,8 @@ func (l Location) WithinMetre(other Location) bool {
 
 type Point struct {
 	Time          time.Time `json:"time"`
+	WaveHeight    *float64  `json:"-"`
+	WaveDirection *float64  `json:"-"`
 	Temperature   *float64  `json:"temperature"`
 	FeelsLike     *float64  `json:"feelsLike,omitempty"`
 	WindSpeed     *float64  `json:"windSpeed"`

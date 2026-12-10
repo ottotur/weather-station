@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"weather-station/internal/offshore"
 	"weather-station/internal/weather"
 )
 
@@ -150,7 +151,7 @@ func metadataField(field *element) (string, error) {
 		}
 	}
 	switch name {
-	case "Temperature", "FeelsLike", "WindSpeedMS", "WindGust", "HourlyMaximumGust", "WindDirection", "WeatherSymbol3", "Precipitation1h":
+	case "Temperature", "FeelsLike", "WindSpeedMS", "WindGust", "HourlyMaximumGust", "WindDirection", "WeatherSymbol3", "Precipitation1h", "SigWaveHeight", "WaveDirection":
 	default:
 		return "", errors.New("unknown field")
 	}
@@ -196,6 +197,12 @@ func coordinateReference(node *element, crs, dimension string) error {
 
 func weatherValue(name, text string) *float64 {
 	v, err := strconv.ParseFloat(text, 64)
+	if name == "SigWaveHeight" || name == "WaveDirection" {
+		if err != nil || (name == "SigWaveHeight" && !offshore.ValidHeight(v)) || (name == "WaveDirection" && !offshore.ValidDirection(v)) {
+			return nil
+		}
+		return &v
+	}
 	if err != nil || !weather.ValidValue(weather.Field(name), v) {
 		return nil
 	}
@@ -213,8 +220,12 @@ func parseCottageWeather(data []byte, now time.Time, requested weather.Location)
 
 func parseWeatherSource(data []byte, now time.Time, requested weather.Location, source string) (*weather.Forecast, error) {
 	process, pointReference, domainReference := weatherProcess, pointCRS, weatherCRS
-	if source == "edited" {
-		process = editedProcess
+	if source == "edited" || source == "wam" {
+		if source == "edited" {
+			process = editedProcess
+		} else {
+			process = "http://xml.fmi.fi/inspire/process/wam"
+		}
 		pointReference = "http://www.opengis.net/def/crs/EPSG/0/4258"
 		domainReference = "http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4258&time=unixtime"
 	}
@@ -454,6 +465,12 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 		if source == "harmonie" && name != "WindSpeedMS" && name != "WindDirection" && name != "WindGust" {
 			return nil, errors.New("unexpected harmonie field")
 		}
+		if source == "wam" && name != "SigWaveHeight" && name != "WaveDirection" {
+			return nil, errors.New("unexpected wam field")
+		}
+		if source != "wam" && (name == "SigWaveHeight" || name == "WaveDirection") {
+			return nil, errors.New("unexpected wave field")
+		}
 		seen[name] = true
 		fields = append(fields, name)
 	}
@@ -462,6 +479,8 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 		required = []string{"Temperature", "WindSpeedMS", "WindDirection", "HourlyMaximumGust"}
 	} else if source == "harmonie" {
 		required = []string{"WindSpeedMS", "WindDirection", "WindGust"}
+	} else if source == "wam" {
+		required = []string{"SigWaveHeight", "WaveDirection"}
 	}
 	for _, name := range required {
 		if !seen[name] {
@@ -508,7 +527,7 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 	var previous time.Time
 	for i := 0; i < len(p)/3; i++ {
 		pointLat, pointLon, err := coordinates(p[i*3] + " " + p[i*3+1])
-		if err != nil || !(weather.Location{Latitude: pointLat, Longitude: pointLon}).WithinMetre(f.Requested) || pointLat != lat || pointLon != lon {
+		if err != nil || !(weather.Location{Latitude: pointLat, Longitude: pointLon}).WithinMetre(f.Requested) || (source != "wam" && (pointLat != lat || pointLon != lon)) {
 			return nil, errors.New("inconsistent domain point")
 		}
 		seconds, err := strconv.ParseInt(p[i*3+2], 10, 64)
@@ -516,7 +535,7 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 			return nil, errors.New("invalid unix time")
 		}
 		t := time.Unix(seconds, 0).UTC()
-		if t.Before(begin) || t.After(end) || (!previous.IsZero() && !t.After(previous)) {
+		if t.Before(begin) || t.After(end) || (!previous.IsZero() && !t.After(previous)) || (source == "wam" && !t.Equal(t.Truncate(time.Hour))) {
 			return nil, errors.New("invalid forecast time")
 		}
 		previous = t
@@ -529,6 +548,10 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 			}
 			value := weatherValue(field, raw)
 			switch field {
+			case "SigWaveHeight":
+				point.WaveHeight = value
+			case "WaveDirection":
+				point.WaveDirection = value
 			case "Temperature":
 				point.Temperature = value
 			case "FeelsLike":
@@ -552,6 +575,9 @@ func parseWeatherSource(data []byte, now time.Time, requested weather.Location, 
 			continue
 		}
 		if !t.Before(now) && !t.After(now.Add(48*time.Hour)) && (point.Temperature != nil || point.WindSpeed != nil || point.WindGust != nil || point.WindDirection != nil) {
+			future = true
+		}
+		if source == "wam" && !t.Before(now.UTC().Truncate(time.Hour)) && !t.After(now.Add(48*time.Hour)) && point.WaveHeight != nil {
 			future = true
 		}
 		f.Points = append(f.Points, point)
