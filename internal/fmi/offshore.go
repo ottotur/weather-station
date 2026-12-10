@@ -10,16 +10,16 @@ import (
 )
 
 func ParseOffshore(data []byte, now time.Time, requested weather.Location) (*offshore.Forecast, error) {
-	f, err := parseWeatherSource(data, now, requested, "wam")
+	f, err := parseForecastCoverage(data, now, requested, "wam")
 	if err != nil {
 		return nil, err
 	}
 	result := &offshore.Forecast{
-		Requested: f.Requested, Returned: f.Returned,
-		AnalysisTime: f.AnalysisTime, ResultTime: f.ResultTime, FetchedAt: f.FetchedAt,
+		Requested: f.requested, Returned: f.returned,
+		AnalysisTime: f.analysisTime, ResultTime: f.resultTime, FetchedAt: f.fetchedAt,
 	}
-	for _, p := range f.Points {
-		result.Points = append(result.Points, offshore.Point{Time: p.Time, Height: p.WaveHeight, Direction: p.WaveDirection})
+	for _, p := range f.points {
+		result.Points = append(result.Points, offshore.Point{Time: p.time, Height: p.values["SigWaveHeight"], Direction: p.values["WaveDirection"]})
 	}
 	return result, nil
 }
