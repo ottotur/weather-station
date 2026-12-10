@@ -10,6 +10,10 @@ Näkymän SHALL rajata kertymä `Europe/Helsinki`-ajassa kuluvan päivän jälje
 - **WHEN** Suomen paikallisaika on tasan 14.00 tai sen jälkeen ennen klo 15.00
 - **THEN** tasan klo 14.00 jakso 14.00–15.00 kuuluu kertymään; heti alkamisen jälkeen ensimmäinen mukaan kuuluva jakso on 15.00–16.00. Klo 14.00 päättyvä jakso ei kuulu kumpaankaan kertymään eikä vajaan tunnin määrää arvioida. Tuntitaulukko näyttää kuluvan tunnin edelleen nykyisten sääntöjensä mukaan.
 
+#### Scenario: Palvelinaika juuri tasatunnin jälkeen
+- **WHEN** palvelimen aikaleima on tasatunnin jälkeen, vaikka erotus on alle millisekunnin
+- **THEN** tasatunnilla alkanut jakso ei kuulu kertymään.
+
 #### Scenario: Päivän viimeinen täysi tunti
 - **WHEN** Suomen paikallisaika on tasan klo 23.00 ja Editedillä on sadearvo seuraavan päivän klo 00.00 päättyvälle tunnille
 - **THEN** kertymässä on vain klo 23.00–00.00 jakso; kun kello on ohittanut klo 23.00 mutta ei vielä keskiyötä, näkymä kertoo, ettei päivässä ole jäljellä täysiä tunteja, eikä näytä millimetrimäärää.
