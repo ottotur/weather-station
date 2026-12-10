@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"weather-station/internal/scheduler"
+
 	"weather-station/internal/waterlevel"
 )
 
@@ -129,7 +131,7 @@ func TestScheduleImmediateAndHourly(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		schedule(ctx, time.Hour, func(context.Context) { calls <- struct{}{} }, func(d time.Duration) (<-chan time.Time, func()) {
+		scheduler.Run(ctx, time.Hour, func(context.Context) { calls <- struct{}{} }, func(d time.Duration) (<-chan time.Time, func()) {
 			intervals <- d
 			return ticks, func() {}
 		})
@@ -216,7 +218,7 @@ func TestScheduleStartsTickerBeforeSlowFirstRefresh(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		schedule(ctx, time.Hour, func(context.Context) { close(started); <-release }, func(time.Duration) (<-chan time.Time, func()) {
+		scheduler.Run(ctx, time.Hour, func(context.Context) { close(started); <-release }, func(time.Duration) (<-chan time.Time, func()) {
 			created <- struct{}{}
 			return make(chan time.Time), func() {}
 		})
@@ -244,7 +246,7 @@ func TestScheduleSkipsTicksDuringSlowRefresh(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		schedule(ctx, time.Hour, func(context.Context) {
+		scheduler.Run(ctx, time.Hour, func(context.Context) {
 			started <- struct{}{}
 			<-release
 		}, func(time.Duration) (<-chan time.Time, func()) { return ticks, func() {} })

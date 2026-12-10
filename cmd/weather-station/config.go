@@ -13,6 +13,7 @@ import (
 type config struct {
 	listen, cacheDir, staticDir, sourceURL string
 	now                                    func() time.Time
+	locations                              locations
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -28,6 +29,11 @@ func loadConfig(getenv func(string) string) (config, error) {
 		staticDir: value("WEATHER_STATIC_DIR", "web/dist"),
 		sourceURL: value("WEATHER_SOURCE_URL", "https://opendata.fmi.fi/wfs"),
 		now:       time.Now,
+	}
+	var err error
+	c.locations, err = loadLocations(getenv("WEATHER_LOCATIONS_FILE"))
+	if err != nil {
+		return c, err
 	}
 	if fixed := getenv("WEATHER_TEST_NOW"); fixed != "" {
 		t, err := time.Parse(time.RFC3339, fixed)

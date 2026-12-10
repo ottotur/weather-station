@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wfs:FeatureCollection
+    timeStamp="2026-12-10T20:07:18Z"
+    numberMatched="1"
+    numberReturned="1"
+    xmlns:wfs="http://www.opengis.net/wfs/2.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:om="http://www.opengis.net/om/2.0"
+    xmlns:omso="http://inspire.ec.europa.eu/schemas/omso/3.0"
+    xmlns:ompr="http://inspire.ec.europa.eu/schemas/ompr/3.0"
+    xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:gmd="http://www.isotc211.org/2005/gmd"
+    xmlns:gco="http://www.isotc211.org/2005/gco"
+    xmlns:swe="http://www.opengis.net/swe/2.0"
+    xmlns:gmlcov="http://www.opengis.net/gmlcov/1.0"
+    xmlns:sam="http://www.opengis.net/sampling/2.0"
+    xmlns:sams="http://www.opengis.net/samplingSpatial/2.0"
+    xmlns:target="http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1"
+    xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd
+    http://www.opengis.net/gmlcov/1.0 http://schemas.opengis.net/gmlcov/1.0/gmlcovAll.xsd
+    http://www.opengis.net/sampling/2.0 http://schemas.opengis.net/sampling/2.0/samplingFeature.xsd
+    http://www.opengis.net/samplingSpatial/2.0 http://schemas.opengis.net/samplingSpatial/2.0/spatialSamplingFeature.xsd
+    http://www.opengis.net/swe/2.0 http://schemas.opengis.net/sweCommon/2.0/swe.xsd
+    http://inspire.ec.europa.eu/schemas/omso/3.0 https://inspire.ec.europa.eu/schemas/omso/3.0/SpecialisedObservations.xsd
+    http://inspire.ec.europa.eu/schemas/ompr/3.0 https://inspire.ec.europa.eu/schemas/ompr/3.0/Processes.xsd
+    http://xml.fmi.fi/namespace/om/atmosphericfeatures/1.1 https://xml.fmi.fi/schema/om/atmosphericfeatures/1.1/atmosphericfeatures.xsd">
+
+    <wfs:member>
+        <omso:GridSeriesObservation gml:id="WFS-tYKU_Hx7qUzOr940NVL.KTn.CBSJTowrYWbbpdOs2_llx4efR0674drp1w36d3R0629dnTTw36d3THv7ZeWHPlhaWLLn07qmnbltVfwrFThzFEY2PlzrUi0Kcd06aMmrhnZd2Spp25bVX8KxY4cxRHBm07sk7Lh5ZefSth2ackhmZ8u_Tk51mOGjRq4bujXl899_LJf39svLvy09MOLZliaWzL2y7KnnhlqZmzfjw7MtambTfjSV3XpmcNbbh8RNPPph3Y8tLEWaA1tunnz07s9TL46VjTsM5lbd.TLsrG74drK4YeWHbW1T056.HtlkZdOfR0rar4e2WJp5ZcfTTv3Nzn038suTj1y8vN_TkrbCzbdLp1m38suPDz6OnXfDtdOuG_Tu6OnW3rs6aeG_Tu6Y9_bLyw58rQ6aduWn0y8J.Qmh007ctrfuy1jVakMA">
+	                 <om:phenomenonTime>
+                <gml:TimePeriod gml:id="time-interval-1-1">
+                    <gml:beginPosition>2026-12-10T19:00:00Z</gml:beginPosition>
+                    <gml:endPosition>2026-12-12T19:00:00Z</gml:endPosition>
+                </gml:TimePeriod>
+            </om:phenomenonTime>
+            <om:resultTime>
+                <gml:TimeInstant gml:id="time-1-1">
+                    <gml:timePosition>2026-12-10T15:48:06Z</gml:timePosition>
+                </gml:TimeInstant>
+            </om:resultTime>
+
+	    <om:procedure xlink:href="http://xml.fmi.fi/inspire/process/wam"/>
+            <om:parameter>
+                <om:NamedValue>
+                    <om:name xlink:href="http://xml.fmi.fi/inspire/process/wam"/>
+                    <om:value>
+                        <gml:TimeInstant gml:id="analysis-time-1-1">
+                            <gml:timePosition>2026-12-10T12:00:00Z</gml:timePosition>
+                        </gml:TimeInstant>
+                    </om:value>
+                </om:NamedValue>
+            </om:parameter>
+            <om:observedProperty  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=SigWaveHeight,WaveDirection&amp;language=eng"/>
+	                <om:featureOfInterest>
+                <sams:SF_SpatialSamplingFeature gml:id="enn-s-1-1-">
+          <sam:sampledFeature>
+		<target:LocationCollection gml:id="sampled-target-1-1">
+		    <target:member>
+		    <target:Location gml:id="forloc-geoid-844587-pos">
+		        <gml:identifier codeSpace="http://xml.fmi.fi/namespace/stationcode/geoid">844587</gml:identifier>
+			<gml:name codeSpace="http://xml.fmi.fi/namespace/locationcode/name">Lilla Krokö</gml:name>
+			<gml:name codeSpace="http://xml.fmi.fi/namespace/locationcode/geoid">844587</gml:name>
+			<target:representativePoint xlink:href="#point-844587"/>
+			<target:country codeSpace="http://xml.fmi.fi/namespace/location/country">Finland</target:country>
+			<target:timezone>Europe/Helsinki</target:timezone>
+			<target:region codeSpace="http://xml.fmi.fi/namespace/location/region">Pyhtää</target:region>	   			
+		    </target:Location></target:member>
+		</target:LocationCollection>
+ 	   </sam:sampledFeature>
+                <sams:shape>
+                    <gml:MultiPoint gml:id="sf-1-1-">
+                        <gml:pointMembers>	
+                           <gml:Point gml:id="point-844587" srsName="http://www.opengis.net/def/crs/EPSG/0/4258" srsDimension="2">
+                               <gml:name>Lilla Krokö</gml:name>
+                               <gml:pos>60.41462 26.69740 </gml:pos>
+                           </gml:Point>
+                        </gml:pointMembers>
+                    </gml:MultiPoint>
+                </sams:shape>
+            </sams:SF_SpatialSamplingFeature>
+        </om:featureOfInterest>
+              <om:result>
+        <gmlcov:MultiPointCoverage gml:id="mpcv-1-1">
+          <gml:domainSet>
+            <gmlcov:SimpleMultiPoint gml:id="mp-1-1" srsName="http://xml.fmi.fi/gml/crs/compoundCRS.php?crs=4258&amp;time=unixtime" srsDimension="3">
+              <gmlcov:positions>
+                60.41462 26.69740  1796929200
+                60.41462 26.69740  1796932800
+                60.41462 26.69740  1796936400
+                60.41462 26.69740  1796940000
+                60.41462 26.69740  1796943600
+                60.41462 26.69740  1796947200
+                60.41462 26.69740  1796950800
+                60.41462 26.69740  1796954400
+                60.41462 26.69740  1796958000
+                60.41462 26.69740  1796961600
+                60.41462 26.69740  1796965200
+                60.41462 26.69740  1796968800
+                60.41462 26.69740  1796972400
+                60.41462 26.69740  1796976000
+                60.41462 26.69740  1796979600
+                60.41462 26.69740  1796983200
+                60.41462 26.69740  1796986800
+                60.41462 26.69740  1796990400
+                60.41462 26.69740  1796994000
+                60.41462 26.69740  1796997600
+                60.41462 26.69740  1797001200
+                60.41462 26.69740  1797004800
+                60.41462 26.69740  1797008400
+                60.41462 26.69740  1797012000
+                60.41462 26.69740  1797015600
+                60.41462 26.69740  1797019200
+                60.41462 26.69740  1797022800
+                60.41462 26.69740  1797026400
+                60.41462 26.69740  1797030000
+                60.41462 26.69740  1797033600
+                60.41462 26.69740  1797037200
+                60.41462 26.69740  1797040800
+                60.41462 26.69740  1797044400
+                60.41462 26.69740  1797048000
+                60.41462 26.69740  1797051600
+                60.41462 26.69740  1797055200
+                60.41462 26.69740  1797058800
+                60.41462 26.69740  1797062400
+                60.41462 26.69740  1797066000
+                60.41462 26.69740  1797069600
+                60.41462 26.69740  1797073200
+                60.41462 26.69740  1797076800
+                60.41462 26.69740  1797080400
+                60.41462 26.69740  1797084000
+                60.41462 26.69740  1797087600
+                60.41462 26.69740  1797091200
+                60.41462 26.69740  1797094800
+                60.41462 26.69740  1797098400
+                60.41462 26.69740  1797102000
+                </gmlcov:positions>
+            </gmlcov:SimpleMultiPoint>
+          </gml:domainSet>
+          <gml:rangeSet>
+            <gml:DataBlock>
+              <gml:rangeParameters/>
+              <gml:doubleOrNilReasonTupleList>
+                1.53 159 
+                1.525 157 
+                1.502 155 
+                1.495 153 
+                1.501 151 
+                1.52 149 
+                1.528 148 
+                1.506 148 
+                1.463 148 
+                1.397 147 
+                1.328 147 
+                1.259 146 
+                1.184 146 
+                1.121 146 
+                1.055 144 
+                0.982 143 
+                0.921 142 
+                0.881 141 
+                0.864 139 
+                0.826 136 
+                0.803 135 
+                0.781 134 
+                0.75 135 
+                0.725 135 
+                0.698 135 
+                0.675 135 
+                0.663 136 
+                0.657 136 
+                0.662 136 
+                0.679 136 
+                0.704 136 
+                0.728 136 
+                0.746 136 
+                0.752 136 
+                0.747 136 
+                0.738 136 
+                0.729 136 
+                0.722 135 
+                0.721 135 
+                0.731 135 
+                0.742 131 
+                0.767 135 
+                0.795 135 
+                0.82 135 
+                0.845 135 
+                0.857 136 
+                0.855 136 
+                0.854 136 
+                0.849 136 
+                </gml:doubleOrNilReasonTupleList>
+            </gml:DataBlock>
+          </gml:rangeSet>
+          <gml:coverageFunction>
+            <gml:CoverageMappingRule>
+              <gml:ruleDefinition>Linear</gml:ruleDefinition>
+            </gml:CoverageMappingRule>
+          </gml:coverageFunction>
+          <gmlcov:rangeType>
+            <swe:DataRecord>
+              <swe:field name="SigWaveHeight"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=SigWaveHeight&amp;language=eng"/>
+              <swe:field name="WaveDirection"  xlink:href="https://opendata.fmi.fi/meta?observableProperty=forecast&amp;param=WaveDirection&amp;language=eng"/>
+              </swe:DataRecord>
+          </gmlcov:rangeType>
+        </gmlcov:MultiPointCoverage>
+      </om:result>
+
+        </omso:GridSeriesObservation>
+    </wfs:member>
+  
+</wfs:FeatureCollection>

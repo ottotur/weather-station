@@ -23,6 +23,25 @@ Tarkistettu 2026-11-16:
 
 ## Tallennetut vastaukset
 
+### `wam-lilla-kroko-2026-12-10.xml`
+
+- [Alkuperäinen vastaus](wam-lilla-kroko-2026-12-10.xml), 10121 tavua,
+  HTTP 200; SHA-256
+  `938508f492d60876fdea1eb9ccbe51229156395a1ba644c862f5c82a40fbcfba`.
+- UTC-hakuaika: `2026-12-10T20:07:18Z`. Tämä on uusi haku, ei ehdotuksessa
+  kuvattu klo 19.05 tehty haku.
+- Lähde: Ilmatieteen laitos, avoin data, WAM-aaltoennuste,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); vastausta ei
+  ole muokattu. Julkinen ennustepiste ei sisällä henkilötietoja.
+- Rajattu näyte kertoo vain tämän pyynnön vastauksesta, ei jatkuvasta
+  saatavuudesta, kaikkien virhetilanteiden muodosta tai ennusteen tarkkuudesta.
+  Saman URL:n myöhempi vastaus voi sisältää eri malliajon.
+- Suoritettu kysely:
+
+```text
+https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=GetFeature&storedquery_id=fmi%3A%3Aforecast%3A%3Awam%3A%3Apoint%3A%3Amultipointcoverage&latlon=60.414616%2C26.697395&parameters=SigWaveHeight%2CWaveDirection&starttime=2026-12-10T19%3A00%3A00Z&endtime=2026-12-12T19%3A00%3A00Z&timestep=60
+```
+
 ### `hamina-station.xml`
 
 - [Tiedosto](hamina-station.xml)

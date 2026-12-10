@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"weather-station/internal/offshore"
 	"weather-station/internal/persistence"
 	"weather-station/internal/waterlevel"
 	"weather-station/internal/weather"
@@ -20,6 +21,51 @@ type Store struct {
 	CottageLocation *weather.Location
 	syncDir         func(string) error
 	beforeRename    func(string) error
+}
+
+// OffshoreStore keeps the WAM cache isolated by requested coordinates.
+type OffshoreStore struct {
+	Store    Store
+	Location weather.Location
+}
+
+func (s OffshoreStore) validate(f *offshore.Forecast) error {
+	if f == nil || !s.Location.Valid() || f.Requested != s.Location || !f.Returned.WithinMetre(s.Location) ||
+		f.AnalysisTime.IsZero() || f.ResultTime.IsZero() || f.FetchedAt.IsZero() || f.AnalysisTime.After(f.FetchedAt) || len(f.Points) == 0 {
+		return errors.New("invalid cached offshore forecast")
+	}
+	var previous time.Time
+	hasHeight := false
+	for _, p := range f.Points {
+		if p.Time.IsZero() || !p.Time.Equal(p.Time.UTC().Truncate(time.Hour)) || (!previous.IsZero() && !p.Time.After(previous)) ||
+			(p.Height != nil && !offshore.ValidHeight(*p.Height)) || (p.Direction != nil && !offshore.ValidDirection(*p.Direction)) {
+			return errors.New("invalid cached offshore point")
+		}
+		previous = p.Time
+		hasHeight = hasHeight || p.Height != nil
+	}
+	if !hasHeight {
+		return errors.New("missing cached wave heights")
+	}
+	return nil
+}
+
+func (s OffshoreStore) SaveOffshore(f *offshore.Forecast) error {
+	if err := s.validate(f); err != nil {
+		return err
+	}
+	return s.Store.write("offshore-wam.json", envelope[*offshore.Forecast]{Version: 1, Source: "FMI", Station: s.Location.Key(), Parameter: "wam", Data: f})
+}
+
+func (s OffshoreStore) LoadOffshore() (*offshore.Forecast, error) {
+	f, err := read[*offshore.Forecast](s.Store, "offshore-wam.json", s.Location.Key(), "wam")
+	if err != nil {
+		return nil, err
+	}
+	if err := s.validate(f); err != nil {
+		return nil, err
+	}
+	return f, nil
 }
 
 type envelope[T any] struct {

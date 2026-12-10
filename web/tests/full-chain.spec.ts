@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -101,13 +101,17 @@ type CottageModes = {
   dailyFull: boolean;
   harmonieBroken: boolean;
   updated: boolean;
+  waveWrongPoint: boolean;
+  holdWave: boolean;
 };
 
 type CottageEnvironment = {
   url: string;
   modes: CottageModes;
-  start: (cache: string, editedResult?: string, harmonieResult?: string, now?: string) => Promise<void>;
+  start: (cache: string, editedResult?: string, harmonieResult?: string, now?: string, locations?: object) => Promise<void>;
   stop: () => Promise<void>;
+  requests: string[];
+  releaseWave: () => void;
 };
 
 async function withCottageEnvironment(run: (environment: CottageEnvironment) => Promise<void>) {
@@ -147,14 +151,23 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
     .replaceAll('2026-11-16T18:', '2026-12-07T23:')
     .replace('<wml2:value>321.0</wml2:value>', '<wml2:value>352.0</wml2:value>');
   const newHarmonie = harmonie.replace('4.33 287.0 9.3', '17.0 287.0 9.3');
+  // Shift the recorded WAM sample three days back to match the cottage fixtures.
+  const wave = readFileSync(join(root, 'docs/feasibility/evidence/wam-lilla-kroko-2026-12-10.xml'), 'utf8')
+    .replaceAll('2026-12-10', '2026-12-07').replaceAll('2026-12-11', '2026-12-08').replaceAll('2026-12-12', '2026-12-09')
+    .replace(/\b179\d{7}\b/g, value => String(Number(value) - 3 * 24 * 3600));
   let child: ChildProcess | undefined;
   let mock: Server | undefined;
-  const modes: CottageModes = { editedBroken: false, editedBadFeelsLike: false, editedOnlyRain: false, dailyFull: false, harmonieBroken: false, updated: false };
+  const modes: CottageModes = { editedBroken: false, editedBadFeelsLike: false, editedOnlyRain: false, dailyFull: false, harmonieBroken: false, updated: false, waveWrongPoint: false, holdWave: false };
+  const requests: string[] = [];
+  let heldWave: ServerResponse | undefined;
   try {
     execFileSync('go', ['build', '-o', binary, './cmd/weather-station'], { cwd: root });
     mock = createServer((req, res) => {
+      requests.push(req.url!);
       const query = new URL(req.url!, 'http://localhost').searchParams.get('storedquery_id') ?? '';
-      if (query.includes('edited')) res.end(modes.editedBroken ? '<broken>' : modes.editedBadFeelsLike ? edited.replace('param=FeelsLike&amp;language=eng', 'param=Wrong&amp;language=eng') : modes.editedOnlyRain ? rainOnly : modes.dailyFull ? editedDaily : edited);
+      if (query.includes('wam') && modes.holdWave) heldWave = res;
+      else if (query.includes('wam')) res.end(modes.waveWrongPoint ? wave.replace('<gml:pos>60.41462 26.69740', '<gml:pos>60.41562 26.69740') : wave);
+      else if (query.includes('edited')) res.end(modes.editedBroken ? '<broken>' : modes.editedBadFeelsLike ? edited.replace('param=FeelsLike&amp;language=eng', 'param=Wrong&amp;language=eng') : modes.editedOnlyRain ? rainOnly : modes.dailyFull ? editedDaily : edited);
       else if (query.includes('harmonie')) res.end(modes.harmonieBroken ? '<broken>' : modes.updated ? newHarmonie : harmonie);
       else res.end(query.includes('observations') ? (modes.updated ? newObservation : observation) : waterForecast);
     });
@@ -165,10 +178,13 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
     const appPort = (allocate.address() as { port: number }).port;
     await new Promise<void>((resolve, reject) => allocate.close(err => err ? reject(err) : resolve()));
     const url = `http://127.0.0.1:${appPort}`;
-    async function start(cache: string, editedResult = 'success', harmonieResult = 'success', now = '2026-12-07T23:43:00Z') {
+    async function start(cache: string, editedResult = 'success', harmonieResult = 'success', now = '2026-12-07T23:43:00Z', locations?: object) {
+      const locationFile = join(dir, 'locations.json');
+      if (locations) writeFileSync(locationFile, JSON.stringify(locations));
       child = spawn(binary, [], { cwd: root, env: { ...process.env,
         WEATHER_LISTEN: `127.0.0.1:${appPort}`, WEATHER_SOURCE_URL: `http://127.0.0.1:${sourcePort}/wfs`,
-        WEATHER_CACHE_DIR: join(dir, cache), WEATHER_STATIC_DIR: join(root, 'web/dist'), WEATHER_TEST_NOW: now
+        WEATHER_CACHE_DIR: join(dir, cache), WEATHER_STATIC_DIR: join(root, 'web/dist'), WEATHER_TEST_NOW: now,
+        WEATHER_LOCATIONS_FILE: locations ? locationFile : ''
       }, stdio: 'ignore' });
       await expect.poll(async () => {
         try {
@@ -191,8 +207,9 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
         if (!running.kill('SIGTERM')) reject(new Error('Go process did not stop'));
       });
     }
-    await run({ url, modes, start, stop });
+    await run({ url, modes, start, stop, requests, releaseWave: () => { heldWave?.end(wave); heldWave = undefined; } });
   } finally {
+    heldWave?.end(wave);
     if (child) {
       const running = child;
       await new Promise<void>(resolve => {
@@ -204,6 +221,134 @@ async function withCottageEnvironment(run: (environment: CottageEnvironment) => 
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('asetuksista aallokkoon: paikallinen WFS, eri pisteet ja väärä vastaus', async ({ page }) => {
+  await withCottageEnvironment(async ({ url, modes, start, stop, requests }) => {
+    await start('wave-empty');
+    await page.goto(url);
+    await expect(page.getByText('Ulappapistettä ei ole asetettu.')).toBeVisible();
+    expect(requests.some(r => r.includes('forecast%3A%3Awam'))).toBe(false);
+    await stop();
+    const config = {
+      cottage: { name: 'Kesämökki', latitude: 60.434318, longitude: 26.687825 },
+      offshore: { name: 'Lilla Krokö', latitude: 60.414616, longitude: 26.697395 }
+    };
+    modes.updated = true;
+    const configuredRequestsStart = requests.length;
+    await start('wave', 'success', 'success', '2026-12-07T23:43:00Z', config);
+    await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('success');
+    await page.goto(url);
+    await expect(page.getByRole('heading', { name: 'Kesämökki' })).toBeVisible();
+    const wave = page.getByRole('region', { name: 'Ulapan aallokkoennuste' });
+    await expect(wave.getByText(/Lilla Krokö · Ilmatieteen laitoksen WAM/)).toBeVisible();
+    await expect(wave.locator('p').filter({ hasText: /1,501 m/ })).toBeVisible();
+    const weatherRow = page.getByRole('region', { name: 'Sääennusteen tuntitaulukko' }).locator('tbody tr').first();
+    await expect(weatherRow.locator('td').nth(1)).toHaveText('1,68');
+    await expect(weatherRow.locator('td').nth(6)).toHaveText('17');
+    for (const [source, point] of [['wam', '60.414616,26.697395'], ['edited', '60.434318,26.687825'], ['harmonie', '60.434318,26.687825']]) {
+      const request = requests.slice(configuredRequestsStart).map(r => new URL(r, 'http://localhost').searchParams).find(q => q.get('storedquery_id')?.includes(source));
+      expect(request?.get('latlon')).toBe(point);
+    }
+    await stop();
+    modes.waveWrongPoint = true;
+    await start('wave-wrong', 'success', 'success', '2026-12-07T23:43:00Z', config);
+    await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('error');
+    await page.goto(url);
+    await expect(page.getByText(/WAM-ennusteen haussa on häiriö/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Kesämökki' })).toBeVisible();
+    await expect(page.getByText('35,2 cm', { exact: true })).toBeVisible();
+    await stop();
+  });
+});
+
+test('pisteen pyöristys ja välimuistien eristys uudelleenkäynnistyksissä', async () => {
+  await withCottageEnvironment(async ({ url, modes, start, stop, requests }) => {
+    const config = (cottage: number, offshore: number, name = 'Lilla Krokö') => ({
+      cottage: { latitude: cottage, longitude: 26.687825 },
+      offshore: { name, latitude: offshore, longitude: 26.697395 }
+    });
+    await start('rounded', 'success', 'success', '2026-12-07T23:43:00Z', config(60.4343181, 60.4146161));
+    await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('success');
+    const previousWave = await (await fetch(`${url}/api/weather/offshore`)).json();
+    const previousCottage = await (await fetch(`${url}/api/weather/cottage`)).json();
+    expect(previousCottage.edited.points.length).toBeGreaterThan(0);
+    expect(previousCottage.harmonie.points.length).toBeGreaterThan(0);
+    await stop();
+    modes.editedBroken = true;
+    modes.harmonieBroken = true;
+    modes.waveWrongPoint = true;
+    await start('rounded', 'error', 'error', '2026-12-07T23:43:00Z', config(60.4343182, 60.4146162, 'Uusi nimi'));
+    await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('error');
+    const sameWave = await (await fetch(`${url}/api/weather/offshore`)).json();
+    const sameCottage = await (await fetch(`${url}/api/weather/cottage`)).json();
+    expect(sameWave.requested.latitude).toBe(60.414616);
+    expect(sameWave.requested.name).toBe('Uusi nimi');
+    expect(sameWave.metadata).toEqual(previousWave.metadata);
+    expect(sameWave.points).toEqual(previousWave.points);
+    expect(sameCottage.requested.latitude).toBe(60.434318);
+    expect(sameCottage.edited.metadata).toEqual(previousCottage.edited.metadata);
+    expect(sameCottage.harmonie.metadata).toEqual(previousCottage.harmonie.metadata);
+    expect(sameCottage.edited.points).toEqual(previousCottage.edited.points);
+    expect(sameCottage.harmonie.points).toEqual(previousCottage.harmonie.points);
+    await stop();
+    await start('rounded', 'error', 'error', '2026-12-07T23:43:00Z', config(60.4343189, 60.4146162));
+    await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('error');
+    const changedCottage = await (await fetch(`${url}/api/weather/cottage`)).json();
+    const keptWave = await (await fetch(`${url}/api/weather/offshore`)).json();
+    expect(changedCottage.requested.latitude).toBe(60.434319);
+    expect(changedCottage.edited.metadata).toBeNull();
+    expect(changedCottage.harmonie.metadata).toBeNull();
+    expect(keptWave.points).toEqual(previousWave.points);
+    await stop();
+    await start('rounded', 'error', 'error', '2026-12-07T23:43:00Z', config(60.4343182, 60.4146169));
+    await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('error');
+    const changedWave = await (await fetch(`${url}/api/weather/offshore`)).json();
+    const keptCottage = await (await fetch(`${url}/api/weather/cottage`)).json();
+    expect(changedWave.requested.latitude).toBe(60.414617);
+    expect(changedWave.metadata).toBeNull();
+    expect(keptCottage.edited.metadata).toEqual(previousCottage.edited.metadata);
+    expect(keptCottage.harmonie.metadata).toEqual(previousCottage.harmonie.metadata);
+    const queries = requests.map(r => new URL(r, 'http://localhost').searchParams);
+    for (const source of ['edited', 'harmonie']) {
+      expect(queries.some(q => q.get('storedquery_id')?.includes(source) && q.get('latlon') === '60.434318,26.687825')).toBe(true);
+      expect(queries.some(q => q.get('storedquery_id')?.includes(source) && q.get('latlon') === '60.434319,26.687825')).toBe(true);
+    }
+    for (const latitude of ['60.414616', '60.414617']) {
+      expect(queries.some(q => q.get('storedquery_id')?.includes('wam') && q.get('latlon') === `${latitude},26.697395`)).toBe(true);
+    }
+    await stop();
+  });
+});
+
+test('hidas WAM ei pysäytä muita hakuja eikä selain käynnistä hakuja', async ({ browser }) => {
+  await withCottageEnvironment(async ({ url, modes, start, stop, requests, releaseWave }) => {
+    const config = { offshore: { name: 'Lilla Krokö', latitude: 60.414616, longitude: 26.697395 } };
+    modes.holdWave = true;
+    await start('slow-wave', 'success', 'success', '2026-12-07T23:43:00Z', config);
+    await expect.poll(() => requests.filter(r => r.includes('forecast%3A%3Awam')).length).toBe(1);
+    const a = await browser.newPage();
+    const b = await browser.newPage();
+    try {
+      await Promise.all([a.goto(url), b.goto(url)]);
+      await expect(a.getByRole('heading', { name: 'Mökkisää' })).toBeVisible();
+      const water = await (await fetch(`${url}/api/water-level/hamina`)).json();
+      const cottage = await (await fetch(`${url}/api/weather/cottage`)).json();
+      expect(water.observation.attempt.result).toBe('success');
+      expect(cottage.edited.attempt.result).toBe('success');
+      expect(cottage.harmonie.attempt.result).toBe('success');
+      expect(requests.filter(r => r.includes('forecast%3A%3Awam'))).toHaveLength(1);
+      releaseWave();
+      await expect.poll(async () => (await (await fetch(`${url}/api/weather/offshore`)).json()).attempt.result).toBe('success');
+      await Promise.all([a.reload(), b.reload()]);
+      expect(requests.filter(r => r.includes('forecast%3A%3Awam'))).toHaveLength(1);
+    } finally {
+      releaseWave();
+      await a.close();
+      await b.close();
+    }
+    await stop();
+  });
+});
 
 test('mökkisää: täysi vuorokausisade säilyy Edited-häiriössä muiden lähteiden päivittyessä', async ({ page }) => {
   await withCottageEnvironment(async ({ url, modes, start, stop }) => {

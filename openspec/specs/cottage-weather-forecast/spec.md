@@ -7,11 +7,19 @@ Tarjota testimökkipisteelle jäljitettävä lämpötila- ja tuuliennuste niin, 
 ## Requirements
 
 ### Requirement: Rajattu pisteennusteen haku
-Palvelimen SHALL hakea Edited- ja HARMONIE-piste-ennusteet samalle testimökkipisteelle (oletus 60.434318, 26.687825) tuntiaskeleella ja enintään 48 tunnin hakuikkunalla. Lämpötila, sääsymboli, tuntisade ja ”Tuntuu kuin” -ennuste SHALL hakea Editedistä, tuuli molemmista.
+Palvelimen SHALL hakea Edited- ja HARMONIE-piste-ennusteet samalle käynnistyksessä valitulle mökkisijainnille tuntiaskeleella ja enintään 48 tunnin hakuikkunalla. Mökkisijainnin SHALL olla määritettävissä samassa palvelimen asetustiedostossa kuin ulapan ennustepiste. Lämpötila, sääsymboli, tuntisade ja ”Tuntuu kuin” -ennuste SHALL hakea Editedistä, tuuli molemmista.
 
 #### Scenario: Piste ja suureet
 - **WHEN** palvelin hakee ennusteet
-- **THEN** molemmat `multipointcoverage`-pyynnöt käyttävät samaa pistettä leveysaste,pituusaste-järjestyksessä ja samaa UTC-hakuikkunaa. `fmi::forecast::edited::weather::scandinavia::point::multipointcoverage` pyytää vain `Temperature`, `WeatherSymbol3`, `WindSpeedMS`, `WindDirection`, `HourlyMaximumGust`, `Precipitation1h` ja `FeelsLike`. `fmi::forecast::harmonie::surface::point::multipointcoverage` pyytää vain `WindSpeedMS`, `WindDirection` ja `WindGust`.
+- **THEN** molemmat `multipointcoverage`-pyynnöt käyttävät samaa mökkipistettä leveysaste,pituusaste-järjestyksessä ja samaa UTC-hakuikkunaa. `fmi::forecast::edited::weather::scandinavia::point::multipointcoverage` pyytää vain `Temperature`, `WeatherSymbol3`, `WindSpeedMS`, `WindDirection`, `HourlyMaximumGust`, `Precipitation1h` ja `FeelsLike`. `fmi::forecast::harmonie::surface::point::multipointcoverage` pyytää vain `WindSpeedMS`, `WindDirection` ja `WindGust`.
+
+#### Scenario: Mökkisijainti vaihtuu
+- **WHEN** palvelin käynnistyy uudelleen ja mökin koordinaatit ovat kuuden desimaalin tarkkuudella muuttuneet mutta ulapan koordinaatit ovat ennallaan
+- **THEN** molemmat mökkiennusteet haetaan uusille koordinaateille. Ulapan ennustepiste säilyy ennallaan.
+
+#### Scenario: Mökkisijaintia ei ole asetettu
+- **WHEN** palvelin käynnistyy ilman annettua asetustiedoston polkua tai käytetystä tiedostosta puuttuu mökkisijainti
+- **THEN** mökkisää käyttää nykyistä oletuspistettä 60.434318, 26.687825.
 
 ### Requirement: Keskitetty päivitys
 Palvelimen SHALL aloittaa kummankin lähteen haku käynnistyessä ja sen jälkeen 60 minuutin välein riippumatta selainten määrästä tai näyttövalinnoista. Saman lähteen päällekkäiset haut SHALL estää; hakuvirhe ei SHALL käynnistää tiheää uusintasilmukkaa.
@@ -103,22 +111,26 @@ Järjestelmän SHALL ilmoittaa kummankin lähteen viimeisimmän hakuyrityksen tu
 - **THEN** kyseisen lähteen hakuhäiriö näkyy, vaikka ennuste olisi vielä tuore. Saman lähteen seuraava onnistunut haku poistaa häiriön.
 
 ### Requirement: Viimeisen kelvollisen ennusteen säilytys
-Järjestelmän SHALL säilyttää kummankin lähteen viimeinen tarkistettu ennuste omassa pysyvässä välimuistissaan ja palauttaa se uudelleenkäynnistyksessä. Haku- tai tallennusvirhe ei SHALL hävittää aiempaa ennustetta eikä estää toisen lähteen tai vedenkorkeuden julkaisua.
+Järjestelmän SHALL säilyttää kummankin lähteen viimeinen tarkistettu ennuste omassa pysyvässä välimuistissaan ja palauttaa se uudelleenkäynnistyksessä vain käytössä olevalle mökkisijainnille. Haku- tai tallennusvirhe ei SHALL hävittää aiempaa ennustetta eikä estää toisen lähteen tai vedenkorkeuden julkaisua.
 
 #### Scenario: Katko ja uudelleenkäynnistys
-- **WHEN** uusi haku epäonnistuu tai tallennus keskeytyy ennen korvausta ja palvelin käynnistyy uudelleen
+- **WHEN** uusi haku epäonnistuu tai tallennus keskeytyy ennen korvausta ja palvelin käynnistyy uudelleen samalle sijainnille
 - **THEN** kummankin lähteen viimeinen ehjä ennuste näytetään omalla tuoreustilallaan tai sen puuttuessa tieto ilmoitetaan puuttuvaksi.
 
 #### Scenario: Vanha säävälimuisti
 - **WHEN** palvelin käynnistyy päivityksen jälkeen ja käytössä on aiemman version kelvollinen HARMONIE-välimuisti samalle pisteelle
 - **THEN** sen tuulitiedot ovat heti käytettävissä HARMONIEn tietoina alkuperäisine lähdeaikoineen. Lämpötila ja sääsymboli ovat puuttuvia, kunnes Editedistä saadaan vastaavat arvot.
 
+#### Scenario: Sijainti vaihtuu eikä ensimmäinen haku onnistu
+- **WHEN** palvelin käynnistyy uudelle mökkisijainnille eikä sille ole välimuistia tai kelvollista lähdevastausta
+- **THEN** mökkisään tiedot näkyvät puuttuvina uudelle sijainnille. Edellisen mökkisijainnin ennustetta ei näytetä, eikä muuttumattoman ulappapisteen välimuistia sivuuteta.
+
 ### Requirement: Paikallinen tilarajapinta
-`GET /api/weather/cottage` SHALL tarjota versioidun JSON-vastauksen myös puuttuvassa ja osittaisessa tilassa. Vastaus SHALL sisältää palvelinajan ja testipisteen sekä kummallekin lähteelle kentät, yksiköt, lähdeajat, tuoreuden, kenttäkohtaisen kattavuuden ja hakutilan. Puuttuvat arvot SHALL esittää null-arvoina.
+`GET /api/weather/cottage` SHALL tarjota versioidun JSON-vastauksen myös puuttuvassa ja osittaisessa tilassa. Vastaus SHALL sisältää palvelinajan, käytössä olevan mökkisijainnin koordinaatit ja valinnaisen asetetun nimen sekä kummallekin lähteelle kentät, yksiköt, lähdeajat, tuoreuden, kenttäkohtaisen kattavuuden ja hakutilan. Puuttuvat ennustearvot SHALL esittää null-arvoina.
 
 #### Scenario: Tyhjä käynnistys
 - **WHEN** ennustetta ei ole tallessa eikä kumpikaan lähde vastaa
-- **THEN** rajapinta palauttaa molempien lähteiden puuttuvat ennusteet ja hakutilat ilman tekaistuja arvoja.
+- **THEN** rajapinta palauttaa käytössä olevan mökkisijainnin koordinaatit, molempien lähteiden puuttuvat ennusteet ja hakutilat ilman tekaistuja arvoja.
 
 #### Scenario: Vain toinen lähde onnistuu
 - **WHEN** vain toinen lähde palauttaa kelvollisen ennusteen
@@ -384,3 +396,15 @@ Näkymän SHALL nimetä yhteenveto Editedin sade-ennusteeksi kuluvan päivän j�
 #### Scenario: Yhteys paikalliseen palvelimeen katkeaa
 - **WHEN** selain ei saa uutta rajapintavastausta ja sillä on edellinen vastaus
 - **THEN** yhteenveto päivittyy edellisen vastauksen tietojen ja palvelinaikaan perustuvan kellon mukaan ja näkymä kertoo, ettei tuoreutta voi varmistaa.
+
+### Requirement: Asetetun mökin nimi näkymässä
+Näkymän SHALL näyttää asetettu mökin nimi mökkisään otsikossa. Kun asetettua
+nimeä ei ole, otsikon SHALL olla ”Mökkisää”.
+
+#### Scenario: Mökin nimi on asetettu
+- **WHEN** paikallinen rajapinta palauttaa asetetun nimen ”Kesämökki”
+- **THEN** mökkisään otsikossa näkyy ”Kesämökki”.
+
+#### Scenario: Asetettua nimeä ei ole
+- **WHEN** paikallinen rajapinta palauttaa nimettömän sijainnin tai aiemman version vastauksen ilman nimeä
+- **THEN** otsikossa lukee ”Mökkisää”.

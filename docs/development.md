@@ -30,6 +30,13 @@ Oletusosoite on `http://127.0.0.1:8080`. `WEATHER_LISTEN` vaihtaa
 kuunteluosoitteen, `WEATHER_STATIC_DIR` staattisen hakemiston ja
 `WEATHER_CACHE_DIR` välimuistihakemiston. `WEATHER_SOURCE_URL` vaihtaa
 FMI-lähteen osoitteen esimerkiksi paikallista testipalvelinta varten.
+Valinnainen `WEATHER_LOCATIONS_FILE` osoittaa käynnistyksessä luettavaan
+JSON-tiedostoon; muoto ja testipisteet ovat tiedostossa
+[`locations.example.json`](../locations.example.json). Ilman mökkikohtaa
+käytetään oletuspistettä. Ulappakohdan nimi on pakollinen, mökin nimi
+valinnainen. Ilman ulappakohtaa ei tehdä WAM-hakuja. Muutokset tulevat
+voimaan palvelimen uudelleenkäynnistyksessä; virheellinen tiedosto estää
+käynnistyksen.
 Oletuksilla käynnistys aloittaa todelliset FMI-haut. Kello voidaan antaa
 laskenta- ja palvelukerrokselle erikseen testeissä. Koko ketjun testissä
 `WEATHER_TEST_NOW` lukitsee kellon RFC 3339 -aikaan; sitä ei tule käyttää

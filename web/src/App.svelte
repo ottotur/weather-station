@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import CottageWeather from './CottageWeather.svelte';
+  import Offshore from './Offshore.svelte';
 
   type Point = { time: string; valueCm: number | null };
   type Attempt = { result: string; errorCode: string | null };
@@ -142,6 +143,7 @@
     </section>
   {/if}
   <CottageWeather />
+  <Offshore />
   <footer><p>Lähde: Ilmatieteen laitos, avoin data, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
     <p><a href="https://opendata.fmi.fi/wfs?service=WFS&amp;version=2.0.0&amp;request=DescribeStoredQueries&amp;storedquery_id=fmi::observations::mareograph::instant::timevaluepair">Havaintokyselyn kuvaus</a> ·
       <a href="https://opendata.fmi.fi/wfs?service=WFS&amp;version=2.0.0&amp;request=DescribeStoredQueries&amp;storedquery_id=fmi::forecast::sealevel::point::timevaluepair">Ennustekyselyn kuvaus</a></p>
