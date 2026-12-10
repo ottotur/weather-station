@@ -19,7 +19,15 @@ asetukset käynnistyksessä.
 
 #### Scenario: Annetut koordinaatit ovat virheelliset
 - **WHEN** asetustiedostossa määritellyltä kohteelta puuttuu koordinaatti tai koordinaatti on sallitun vaihteluvälin ulkopuolella
-- **THEN** palvelin ilmoittaa käynnistyksessä, minkä kohteen asetus on virheellinen, eikä hae ennustetta sille oletuskoordinaateilla.
+- **THEN** palvelin keskeyttää käynnistyksen ja ilmoittaa, minkä kohteen asetus on virheellinen.
+
+#### Scenario: Ulappapistettä ei ole asetettu
+- **WHEN** palvelin käynnistyy ilman annettua asetustiedoston polkua tai käytetystä tiedostosta puuttuu ulappapiste
+- **THEN** palvelin ei hae WAM-ennustetta, paikallinen rajapinta kertoo, ettei ulappapistettä ole asetettu, ja aallokko-osio näyttää saman tiedon. Mökkisää ja vedenkorkeus toimivat edelleen.
+
+#### Scenario: Annettua asetustiedostoa ei voi lukea
+- **WHEN** erikseen määritetty asetustiedosto puuttuu, ei ole luettavissa tai on rakenteeltaan virheellinen
+- **THEN** palvelin keskeyttää käynnistyksen ja ilmoittaa asetustiedoston virheen.
 
 ### Requirement: Ulappapisteen aallokkoennuste
 Järjestelmän SHALL tarjota asetetulle ulapan ennustepisteelle Ilmatieteen
@@ -34,6 +42,14 @@ Näkymän SHALL nimetä piste ja lähde sekä esittää tiedot ennusteena.
 #### Scenario: Ulappapiste vaihtuu
 - **WHEN** palvelin käynnistyy uudelleen asetustiedostolla, jossa ulappapisteen koordinaatit ovat muuttuneet mutta mökin koordinaatit ovat ennallaan
 - **THEN** aallokkoennuste haetaan uusille koordinaateille eikä vanhan ulappapisteen välimuistia julkaista uudelle pisteelle. Mökin ennustepiste säilyy ennallaan.
+
+#### Scenario: Lähde palauttaa väärän pisteen
+- **WHEN** WAM-vastauksen palautetun pisteen tai aikasarjan sijainnin etäisyys pyydetystä pisteestä on tasan yksi metri tai enemmän tai sijaintia ei voida vahvistaa
+- **THEN** järjestelmä hylkää vastauksen eikä korvaa sillä viimeistä kelvollista ennustetta.
+
+#### Scenario: Koordinaatit pyöristyvät
+- **WHEN** vastauksen sijainti poikkeaa pyydetystä alle metrin ja aineisto on muuten kelvollinen
+- **THEN** pyöristysero hyväksytään ja näkymä nimeää asetetun pisteen.
 
 #### Scenario: Merkitsevän aallonkorkeuden selite
 - **WHEN** käyttäjä lukee aallokkoyhteenvedon
@@ -56,6 +72,14 @@ aineiston aukot. Näytettävien aikojen SHALL olla Suomen paikallisaikaa.
 #### Scenario: Ennusteessa on aukko tai lyhyempi kattavuus
 - **WHEN** ennuste kattaa vain 28 tuntia ja yksi tunti puuttuu välistä
 - **THEN** taulukko näyttää todellisen kattavuuden ja merkitsee puuttuvan tunnin; aukkoa tai loppujaksoa ei täytetä arvioilla.
+
+#### Scenario: Kesäaika päättyy
+- **WHEN** kaksi eri ennusteaikaa osuu samaan suomalaiseen kellonaikaan kesäajan päättyessä
+- **THEN** näkymä erottaa ne UTC-siirtymällä.
+
+#### Scenario: Kello etenee ilman uutta vastausta
+- **WHEN** näkymän palvelinaikaan perustuva kello siirtyy seuraavaan tuntiin mutta uusi vastaus viivästyy
+- **THEN** aiempaa tuntia ei enää esitetä kuluvana tuntina eikä tulevana ennusteena.
 
 ### Requirement: Tulosuunnan esitys ja valmius suuntanuoleen
 Paikallisen rajapinnan SHALL välittää kelvollinen aallokon tulosuunta lukuna
@@ -84,9 +108,38 @@ nollana.
 - **THEN** rajapinta välittää korkeudeksi `null` ja näkymä merkitsee korkeuden puuttuvaksi.
 
 #### Scenario: Vanhentunut aineisto
-- **WHEN** näkymässä on vanhentuneen malliajon arvoja
-- **THEN** näkymä merkitsee ne vanhentuneiksi ja näyttää niiden alkuperäisen ennusteajan.
+- **WHEN** WAM-malliajon viiteajasta on kulunut yli 12 tuntia
+- **THEN** näkymä merkitsee jäljellä olevat arvot vanhentuneiksi ja näyttää malliajon viiteajan. Täsmälleen 12 tunnin kohdalla ennuste on vielä tuore, eikä saman ajon uudelleen hakeminen muuta sen ikää.
 
 #### Scenario: Ennustetta ei ole saatavilla
 - **WHEN** aallokkoennustetta ei ole saatavilla yhdellekään näytettävälle tunnille
 - **THEN** aallokko-osio kertoo ennusteen puuttuvan ja muut sää- ja vedenkorkeustiedot näkyvät edelleen saatavuutensa mukaisesti.
+
+#### Scenario: Paikallinen yhteys katkeaa
+- **WHEN** selain ei saa yhteyttä paikalliseen rajapintaan mutta edellinen ennuste on yhä näkyvissä
+- **THEN** näkymä näyttää paikallisen yhteyshäiriön eikä esitä sitä WAM-hakuhäiriönä.
+
+### Requirement: Paikallinen aallokkorajapinta
+`GET /api/weather/offshore` SHALL palauttaa palvelinaika, asetetun pisteen
+tiedot tai tieto sen puuttumisesta, lähde, lähdeajat, tuoreus, hakutila ja
+voimassa olevat tuntirivit UTC-aikoina. Kattavuuden SHALL ilmoittaa kummankin
+suureen viimeinen kelvollinen aika tai `null`.
+
+#### Scenario: Suureiden kattavuudet eroavat
+- **WHEN** viimeinen kelvollinen tulosuunta on klo 22.00 UTC ja viimeinen kelvollinen korkeus klo 23.00 UTC
+- **THEN** rajapinta ilmoittaa loppuajat erikseen ja palauttaa klo 23.00:n korkeusarvon ilman keksittyä suuntaa.
+
+### Requirement: Aallokkoennusteen päivitys ja säilytys
+Palvelimen SHALL hakea WAM-ennuste asetetulle pisteelle käynnistyksessä ja sen jälkeen 60 minuutin välein. Hakujen SHALL olla riippumattomia selaimista ja muista ennusteista. Palvelimen SHALL säilyttää viimeinen tarkistettu ennuste samalle pisteelle myös uudelleenkäynnistyksen yli. Näkymän SHALL näyttää viimeisimmän valmistuneen hakuyrityksen häiriö erikseen ennusteen tuoreudesta.
+
+#### Scenario: Useita selaimia ja hidas haku
+- **WHEN** useita selaimia avaa näkymän tai uusi ajastusvuoro alkaa edellisen WAM-haun ollessa kesken
+- **THEN** uusia päällekkäisiä WAM-hakuja ei synny eivätkä mökin ja vedenkorkeuden haut odota WAM-hakua.
+
+#### Scenario: Haku epäonnistuu ja palautuu
+- **WHEN** viimeisin WAM-hakuyritys epäonnistuu ja aiemmassa saman pisteen ennusteessa on edelleen näytettäviä arvoja
+- **THEN** näkymä näyttää arvot alkuperäisine aikoineen ja hakuhäiriön. Seuraava onnistunut päivitys poistaa häiriön.
+
+#### Scenario: Tallennusvirhe ja uudelleenkäynnistys
+- **WHEN** uuden kelvollisen WAM-vastauksen tallennus epäonnistuu ennen välimuistin korvausta ja palvelin käynnistyy uudelleen samalle pisteelle
+- **THEN** palvelin palauttaa aiemman kelvollisen ennusteen eikä näytä päättyneitä tunteja.

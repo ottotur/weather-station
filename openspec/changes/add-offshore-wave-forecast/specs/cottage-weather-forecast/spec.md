@@ -13,6 +13,10 @@ Palvelimen SHALL hakea Edited- ja HARMONIE-piste-ennusteet samalle käynnistykse
 - **WHEN** palvelin käynnistyy uudelleen asetustiedostolla, jossa mökin koordinaatit ovat muuttuneet mutta ulapan koordinaatit ovat ennallaan
 - **THEN** molemmat mökkiennusteet haetaan uusille koordinaateille eikä vanhan mökkisijainnin välimuistia julkaista uudelle sijainnille. Ulapan ennustepiste säilyy ennallaan.
 
+#### Scenario: Mökkisijaintia ei ole asetettu
+- **WHEN** palvelin käynnistyy ilman annettua asetustiedoston polkua tai käytetystä tiedostosta puuttuu mökkisijainti
+- **THEN** mökkisää käyttää nykyistä oletuspistettä 60.434318, 26.687825.
+
 ### Requirement: Paikallinen tilarajapinta
 `GET /api/weather/cottage` SHALL tarjota versioidun JSON-vastauksen myös puuttuvassa ja osittaisessa tilassa. Vastaus SHALL sisältää palvelinajan ja käytössä olevan mökkisijainnin koordinaatit sekä kummallekin lähteelle kentät, yksiköt, lähdeajat, tuoreuden, kenttäkohtaisen kattavuuden ja hakutilan. Puuttuvat arvot SHALL esittää null-arvoina.
 
