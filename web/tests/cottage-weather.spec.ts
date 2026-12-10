@@ -698,6 +698,10 @@ test.describe('loppupäivän sade-ennuste', () => {
     } }));
     await page.goto('/');
     await expect(summary(page)).toContainText('0 mm');
+    points = pointsBetween('2026-12-10T13:00:00Z', 10, 0);
+    points[0].precipitation = 0.001;
+    await page.reload();
+    await expect(summary(page)).toContainText('0,001 mm');
     const full = pointsBetween('2026-12-10T13:00:00Z', 10);
     const cases = [
       full.filter((_, i) => i !== 3),
@@ -784,7 +788,7 @@ test.describe('loppupäivän sade-ennuste', () => {
         ...api({ ...forecast, points }), serverTime: '2026-12-10T12:30:00Z',
         edited: { ...forecast, points, fetchError: calls > 1, fetchErrorAt: '2026-12-11T00:00:00Z',
           metadata: { ...forecast.metadata, analysisTime: '2026-12-09T23:30:00Z' } },
-        harmonie: { ...forecast, fetchErrorAt: '2026-12-11T00:00:00Z',
+        harmonie: { ...forecast, points: pointsBetween('2026-12-10T14:00:00Z', 9, 7), fetchErrorAt: '2026-12-11T00:00:00Z',
           metadata: { ...forecast.metadata, analysisTime: '2026-12-10T11:30:00Z' } }
       } });
     });

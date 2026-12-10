@@ -209,7 +209,7 @@
       <p>Päivässä ei ole jäljellä täysiä tunteja.</p>
     {:else if remainingRain}
       <p>{formatTime(new Date(remainingRain.start).toISOString())} – {formatTime(new Date(remainingRain.end).toISOString())}:
-        {#if remainingRain.kind === 'available'}{valueText(remainingRain.amount)} mm{:else}Ennustettua sadekertymää ei ole saatavilla.{/if}</p>
+        {#if remainingRain.kind === 'available'}{remainingRain.amount.toLocaleString('fi-FI', { maximumSignificantDigits: 15 })} mm{:else}Ennustettua sadekertymää ei ole saatavilla.{/if}</p>
     {/if}
     <h3>Editedin ennustettu vuorokausisadekertymä</h3>
     {#if dailyRain.length}
